@@ -1,17 +1,42 @@
-# Pancham Records local setup
+# Pancham Records websites
 
-This folder contains a local launcher for the admin panel and customer website. The launcher serves the original files and adds a shared Supabase browser client in memory; it does not edit either website folder.
+This folder contains the customer website (`PR User.html`) and the admin panel (`PR Admin.html`). The customer page is also served at `/`, and both pages use the same Supabase product catalog.
 
-## Start locally
-1. Install Node.js LTS.
-2. Run `start-local.ps1`. The first run creates `.env` from the sample and opens it in Notepad.
-3. Add your Supabase project URL and **publishable** key from Project Settings → API Keys. Save and run `start-local.ps1` again.
-4. Use http://localhost:5173 to open the admin page or customer website. Keep the PowerShell window open while using the sites; press Ctrl+C to stop the server.
+## Open locally
 
-The shared client is available as `window.panchamSupabase`; code that uses it should await `window.panchamSupabaseReady`. Do not use a secret or service-role key in browser code. Apply suitable Supabase Row Level Security policies.
+1. Install Node.js LTS if it is not already installed.
+2. Run `start-local.ps1` from this folder.
+3. Open `http://localhost:5173/` for PR User or `http://localhost:5173/PR%20Admin.html` for PR Admin.
 
-## Database and current site behavior
-Upload or run your PostgreSQL `.sql` file in Supabase, then enter that project's URL and publishable key in `.env`. The supplied HTML pages contain hardcoded content and currently make no database requests. This setup makes the Supabase client available to both pages, but does not yet load or save site data. Mapping the site features to Postgres needs the SQL schema and changes to website code; the source folders are left untouched as requested.
+You can also open either HTML file directly, but the local server is recommended so both pages can connect to Supabase.
 
-Created files: `server.mjs` (local server), `pancham-supabase.js` (shared client loader), `.env.example` (settings template), `start-local.ps1` (launcher), and `.gitignore` (keeps local credentials out of Git).
+## First admin sign-in
 
+The admin panel uses Supabase email and password sign-in. The database currently has no admin users, so first:
+
+1. In Supabase, open **Authentication → Users** and create your admin account.
+2. In the Supabase SQL Editor, replace the email below with that account's email and run:
+
+   ```sql
+   insert into public.admin_users (user_id)
+   select id from auth.users where lower(email) = lower('your-admin-email@example.com')
+   on conflict (user_id) do nothing;
+   ```
+
+3. Sign in at PR Admin with that email and password.
+
+The existing Row Level Security rules allow the public website to read active products and allow only accounts in `admin_users` to add or update records. Do not put a Supabase secret or service-role key in browser code. The key in `pancham-supabase.js` is the project's public publishable key.
+
+## Product publishing
+
+Add or update a product in PR Admin. Set its status to **Active** to make it visible on PR User. The storefront listens for Supabase product changes and updates automatically. Images should be supplied as a public image URL in the Cover image URL field.
+
+## Files
+
+- `PR User.html` — customer website
+- `PR Admin.html` — admin dashboard
+- `pancham-supabase.js` — shared Supabase client
+- `pancham-catalog.js` — storefront catalog display and live refresh
+- `pancham-admin.js` — admin sign-in, product editor, and catalog management
+- `server.mjs` and `start-local.ps1` — local launcher
+- `vercel.json` — serves PR User at the domain root

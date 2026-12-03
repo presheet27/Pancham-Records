@@ -1,0 +1,201 @@
+(async function () {
+  document.getElementById('dashboard-view')?.classList.add('hidden');
+  document.getElementById('login-view')?.classList.remove('hidden');
+  const supabase = await window.panchamSupabaseReady;
+  const login = document.getElementById('login-view');
+  const dashboard = document.getElementById('dashboard-view');
+  const form = document.getElementById('login-form');
+  const loginCard = document.querySelector('.login-card');
+  let catalog = [];
+  let currentUser = null;
+
+  function showLogin(message = '') {
+    dashboard.classList.add('hidden');
+    login.classList.remove('hidden');
+    let note = document.getElementById('login-message');
+    if (!note) {
+      note = document.createElement('p');
+      note.id = 'login-message';
+      note.setAttribute('role', 'status');
+      note.style.cssText = 'margin:16px 0 0;color:#b42318;font-size:14px;line-height:1.5';
+      loginCard.append(note);
+    }
+    note.textContent = message;
+  }
+
+  function displayProduct(product) {
+    return {
+      id: product.product_code || product.id.slice(0, 8),
+      dbId: product.id,
+      status: String(product.status || 'draft').toUpperCase(),
+      name: product.title,
+      type: product.format || 'Vinyl Record',
+      category: product.categories?.name || '',
+      price: `₹${Number(product.price || 0).toLocaleString('en-IN')}`,
+      mrp: `₹${Number(product.compare_at_price ?? product.price ?? 0).toLocaleString('en-IN')}`,
+      available: Number(product.stock_quantity || 0),
+      sold: Number(product.sold_quantity || 0),
+      raw: product
+    };
+  }
+
+  async function loadProducts(render = true) {
+    const { data, error } = await supabase.from('products')
+      .select('*,categories(name)')
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    catalog = data || [];
+    if (render && typeof renderProducts === 'function') renderProducts();
+    return catalog;
+  }
+
+  function renderProducts(query = '') {
+    const needle = query.trim().toLowerCase();
+    const filtered = catalog.filter(product => `${product.title} ${product.artist || ''} ${product.categories?.name || ''}`.toLowerCase().includes(needle));
+    const rows = filtered.length ? filtered.map(product => {
+      const p = displayProduct(product);
+      const code = String(p.id).replace(/[&<>"']/g, '');
+      const title = String(p.name).replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[char]);
+      return `<tr><td>${code}</td><td><span class="active-pill">${p.status}</span></td><td>${title}</td><td>${p.type}</td><td>${p.category}</td><td>${p.price.replace('₹','')}</td><td>${p.mrp.replace('₹','')}</td><td>${p.available}</td><td>${p.sold}</td><td class="product-actions"><button class="product-open" type="button" data-product-edit="${product.id}">OPEN</button></td></tr>`;
+    }).join('') : '<tr><td colspan="10">No products in Supabase yet. Use ADD PRODUCT to create the first listing.</td></tr>';
+    contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>Products</h2><div class="header-actions"><input id="product-search" class="search-input" type="search" placeholder="Search by Title..." value="${query.replace(/[&<>"']/g, '')}" /><button id="add-product" class="section-action" type="button">ADD PRODUCT</button></div></div><div class="table-wrap"><table><thead><tr>${['Product ID','Status','Name','Product Type','Category','Selling Price','MRP','Available','Sold','Action'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table><div class="table-footer"><span>${filtered.length} products from Supabase</span></div></div></section>`;
+    document.getElementById('product-search').addEventListener('input', event => renderProducts(event.target.value));
+    document.getElementById('add-product').addEventListener('click', () => openProductEditor());
+    contentRoot.querySelectorAll('[data-product-edit]').forEach(button => button.addEventListener('click', () => {
+      const product = catalog.find(item => item.id === button.dataset.productEdit);
+      if (product) openProductEditor(product);
+    }));
+  }
+  window.renderProducts = renderProducts;
+
+  function openProductEditor(product = null) {
+    if (document.getElementById('pancham-product-editor')) return;
+    const p = product || {};
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[char]);
+    document.body.insertAdjacentHTML('beforeend', `<div id="pancham-product-editor" class="product-modal-backdrop"><section class="product-modal-window" role="dialog" aria-modal="true" aria-labelledby="pancham-editor-title"><header class="product-modal-header"><h2 id="pancham-editor-title">${product ? 'Update product' : 'Add product'}</h2><button type="button" data-editor-close aria-label="Close">×</button></header><div class="product-modal-scroll"><form id="pancham-product-form" class="product-form"><div class="form-grid">
+      <label class="span-all">Title<input name="title" value="${esc(p.title)}" required></label>
+      <label>Artist<input name="artist" value="${esc(p.artist)}"></label>
+      <label>Record label<input name="record_label" value="${esc(p.record_label)}"></label>
+      <label>Release year<input name="release_year" type="number" min="1800" max="2200" value="${esc(p.release_year)}"></label>
+      <label>Format<select name="format"><option ${p.format === 'Vinyl Record' || !p.format ? 'selected' : ''}>Vinyl Record</option><option ${p.format === 'Cassette' ? 'selected' : ''}>Cassette</option><option ${p.format === 'CD' ? 'selected' : ''}>CD</option><option ${p.format === 'Other' ? 'selected' : ''}>Other</option></select></label>
+      <label>Category<input name="category" value="${esc(p.categories?.name)}" placeholder="e.g. Movie Sound Track"></label>
+      <label>Price (INR)<input name="price" type="number" min="0" step="0.01" value="${esc(p.price ?? '')}" required></label>
+      <label>Compare at price (INR)<input name="compare_at_price" type="number" min="0" step="0.01" value="${esc(p.compare_at_price ?? '')}"></label>
+      <label>Quantity available<input name="stock_quantity" type="number" min="0" step="1" value="${esc(p.stock_quantity ?? 0)}" required></label>
+      <label>Status<select name="status"><option value="active" ${p.status === 'active' || !p.status ? 'selected' : ''}>Active (visible on PR User)</option><option value="draft" ${p.status === 'draft' ? 'selected' : ''}>Draft</option><option value="inactive" ${p.status === 'inactive' ? 'selected' : ''}>Inactive</option><option value="archived" ${p.status === 'archived' ? 'selected' : ''}>Archived</option></select></label>
+      <label class="span-all">Cover image URL<input name="cover_image_url" type="url" value="${esc(p.cover_image_url)}" placeholder="https://..."></label>
+      <label class="span-all">Description<textarea name="description" class="description">${esc(p.description)}</textarea></label>
+      <label class="switch-line"><input name="is_featured" type="checkbox" ${p.is_featured ? 'checked' : ''}> Featured</label>
+      </div><p style="color:#69758a;font-size:13px">Active products appear on PR User. Updates are published to the customer page as soon as Supabase receives them.</p><div style="display:flex;justify-content:flex-end;gap:10px"><button type="button" class="section-action" data-editor-close>Cancel</button><button type="submit" class="section-action">Save product</button></div><p id="pancham-save-message" role="status"></p></form></div></section></div>`);
+    const editor = document.getElementById('pancham-product-editor');
+    editor.querySelectorAll('[data-editor-close]').forEach(button => button.addEventListener('click', () => editor.remove()));
+    editor.addEventListener('click', event => { if (event.target === editor) editor.remove(); });
+    document.getElementById('pancham-product-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const saveButton = event.currentTarget.querySelector('[type="submit"]');
+      const message = document.getElementById('pancham-save-message');
+      saveButton.disabled = true;
+      message.textContent = 'Saving to Supabase…';
+      const values = new FormData(event.currentTarget);
+      const categoryName = String(values.get('category') || '').trim();
+      let categoryId = p.category_id || null;
+      try {
+        if (categoryName) {
+          const { data: existing, error: lookupError } = await supabase.from('categories').select('id').eq('name', categoryName).maybeSingle();
+          if (lookupError) throw lookupError;
+          if (existing) categoryId = existing.id;
+          else {
+            const { data: added, error: categoryError } = await supabase.from('categories').insert({ name: categoryName, slug: categoryName.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }).select('id').single();
+            if (categoryError) throw categoryError;
+            categoryId = added.id;
+          }
+        }
+        const title = String(values.get('title')).trim();
+        const slug = title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        const payload = {
+          title,
+          slug: product ? (p.slug || slug) : `${slug}-${Date.now().toString(36)}`,
+          product_code: p.product_code || (product ? null : `PR-${Date.now().toString().slice(-8)}`),
+          artist: String(values.get('artist') || '').trim() || null,
+          record_label: String(values.get('record_label') || '').trim() || null,
+          release_year: values.get('release_year') ? Number(values.get('release_year')) : null,
+          format: String(values.get('format') || 'Vinyl Record'),
+          category_id: categoryId,
+          price: Number(values.get('price')),
+          compare_at_price: values.get('compare_at_price') ? Number(values.get('compare_at_price')) : null,
+          stock_quantity: Number(values.get('stock_quantity')),
+          status: String(values.get('status')),
+          cover_image_url: String(values.get('cover_image_url') || '').trim() || null,
+          description: String(values.get('description') || '').trim() || null,
+          is_featured: values.get('is_featured') === 'on',
+          currency: 'INR'
+        };
+        const result = product
+          ? await supabase.from('products').update(payload).eq('id', product.id)
+          : await supabase.from('products').insert(payload);
+        if (result.error) throw result.error;
+        await loadProducts();
+        editor.remove();
+      } catch (error) {
+        message.textContent = error.message || 'Could not save this product.';
+        message.style.color = '#b42318';
+        saveButton.disabled = false;
+      }
+    });
+  }
+  window.openAddProductModal = () => openProductEditor();
+
+  function isAdmin(userId) {
+    return supabase.from('admin_users').select('user_id').eq('user_id', userId).maybeSingle()
+      .then(({ data, error }) => { if (error) throw error; return Boolean(data); });
+  }
+
+  async function enterDashboard(user) {
+    currentUser = user;
+    const admin = await isAdmin(user.id);
+    if (!admin) {
+      await supabase.auth.signOut();
+      currentUser = null;
+      showLogin('This account is not on the admin list yet. Follow README-local-setup.md to grant admin access in Supabase.');
+      return;
+    }
+    login.classList.add('hidden');
+    dashboard.classList.remove('hidden');
+    try { await loadProducts(); }
+    catch (error) { showLogin(`Could not load products: ${error.message}`); }
+  }
+
+  showLogin();
+  if (!supabase) {
+    showLogin('Supabase could not be reached. Check your internet connection and reload.');
+    return;
+  }
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    showLogin('Signing in…');
+    const { data, error } = await supabase.auth.signInWithPassword({ email: document.getElementById('email').value.trim(), password: document.getElementById('password').value });
+    button.disabled = false;
+    if (error) return showLogin(error.message);
+    try { await enterDashboard(data.user); }
+    catch (failure) { showLogin(failure.message || 'Could not verify admin access.'); }
+  }, true);
+
+  document.getElementById('sign-out').addEventListener('click', async () => {
+    await supabase.auth.signOut();
+    currentUser = null;
+    showLogin();
+  }, true);
+
+  supabase.auth.getSession().then(({ data }) => {
+    if (data.session?.user) enterDashboard(data.session.user).catch(error => showLogin(error.message));
+  });
+  supabase.channel('pancham-admin-catalog')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
+      if (!currentUser) return;
+      loadProducts().catch(error => console.error('Catalog refresh failed:', error.message));
+    })
+    .subscribe();
+})();

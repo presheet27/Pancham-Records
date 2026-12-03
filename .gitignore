@@ -1,3 +1,6 @@
 .env
 node_modules/
+/PR Admin Panel/
+/PR User Website/
+/pancham_records_supabase.sql
 

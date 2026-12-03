@@ -568,6 +568,6 @@ window.addEventListener("beforeunload",event=>{if(window.panchamUnsaved){event.p
 function renderSeriesDetail(seriesName){pageTitle.textContent=seriesName;breadcrumb.innerHTML=`⌂ / Series / ${seriesName}`;const catalog=[ ["Kadal","PRN123813","PRWSI000585","sold","shipped","23-11-2026"],["O Kadal Kanmani","PRN124366","PRWSI000585","sold","shipped","23-11-2026"],["Roja (2026 Sony Edition)","PRN124866","PRWSI000584","sold","ordered","21-11-2026"],["Josh","PRN123393","PRWSI000581","sold","shipped","19-11-2026"] ];contentRoot.innerHTML=`<section class="panel"><div class="panel-header"><h2>${seriesName}</h2><button class="section-action">EXPORT TO EXCEL</button></div><div class="table-wrap"><table><thead><tr>${["Title","Catalogue Id","Billing Id","Status","Sale Status","Order Date"].map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${catalog.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</tbody></table><div class="table-footer">Rows per page: &nbsp; <strong>100</strong><span>1–100 of 1928</span></div></div></section>`;}
 
 </script>
-  </body>
+  <script src="/pancham-supabase.js"></script><script src="/pancham-admin.js"></script></body>
 </html>
 
