@@ -57,8 +57,8 @@
       const code = String(p.id).replace(/[&<>"']/g, '');
       const title = String(p.name).replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[char]);
       return `<tr><td>${code}</td><td><span class="active-pill">${p.status}</span></td><td>${title}</td><td>${p.type}</td><td>${p.category}</td><td>${p.price.replace('₹','')}</td><td>${p.mrp.replace('₹','')}</td><td>${p.available}</td><td>${p.sold}</td><td class="product-actions"><button class="product-open" type="button" data-product-edit="${product.id}">OPEN</button></td></tr>`;
-    }).join('') : '<tr><td colspan="10">No products in Supabase yet. Use ADD PRODUCT to create the first listing.</td></tr>';
-    contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>Products</h2><div class="header-actions"><input id="product-search" class="search-input" type="search" placeholder="Search by Title..." value="${query.replace(/[&<>"']/g, '')}" /><button id="add-product" class="section-action" type="button">ADD PRODUCT</button></div></div><div class="table-wrap"><table><thead><tr>${['Product ID','Status','Name','Product Type','Category','Selling Price','MRP','Available','Sold','Action'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table><div class="table-footer"><span>${filtered.length} products from Supabase</span></div></div></section>`;
+    }).join('') : '';
+    contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>Products</h2><div class="header-actions"><input id="product-search" class="search-input" type="search" placeholder="Search by Title..." value="${query.replace(/[&<>"']/g, '')}" /><button id="add-product" class="section-action" type="button">ADD PRODUCT</button></div></div><div class="table-wrap"><table><thead><tr>${['Product ID','Status','Name','Product Type','Category','Selling Price','MRP','Available','Sold','Action'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
     document.getElementById('product-search').addEventListener('input', event => renderProducts(event.target.value));
     document.getElementById('add-product').addEventListener('click', () => openProductEditor());
     contentRoot.querySelectorAll('[data-product-edit]').forEach(button => button.addEventListener('click', () => {
@@ -162,19 +162,19 @@
     login.classList.add('hidden');
     dashboard.classList.remove('hidden');
     let note = document.getElementById('admin-access-note');
-    if (!note) {
-      note = document.createElement('p');
-      note.id = 'admin-access-note';
-      note.style.cssText = 'margin:0 0 18px;padding:12px 16px;border-radius:8px;font-size:13px;line-height:1.5;background:#fff4d6;color:#725200';
-      contentRoot.before(note);
+    if (admin) note?.remove();
+    else {
+      if (!note) {
+        note = document.createElement('p');
+        note.id = 'admin-access-note';
+        note.style.cssText = 'margin:0 0 18px;padding:12px 16px;border-radius:8px;font-size:13px;line-height:1.5;background:#fff4d6;color:#725200';
+        contentRoot.before(note);
+      }
+      note.textContent = 'Preview access is open. Sign in with an approved Supabase admin account to save product changes.';
     }
-    note.textContent = admin
-      ? 'Supabase admin access is active. Product changes are saved to the shared catalog.'
-      : 'Preview access is open. Supabase still requires an approved admin account to save product changes.';
     try { await loadProducts(); }
     catch (error) {
       contentRoot.innerHTML = `<section class="empty-state"><h2>Supabase catalog unavailable</h2><p>${String(error.message || 'Check your connection.').replace(/[&<>"']/g, '')}</p></section>`;
-      if (!supabase) note.textContent = 'The admin preview is open, but Supabase is not connected right now.';
     }
   }
 

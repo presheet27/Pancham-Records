@@ -12,7 +12,7 @@
 
   async function refreshCatalog() {
     const { data, error } = await client.from('products')
-      .select('id,title,artist,format,price,compare_at_price,currency,sleeve_condition,media_condition,stock_quantity,cover_image_url,is_featured,created_at,categories(name)')
+      .select('id,title,artist,record_label,release_year,format,price,compare_at_price,currency,sleeve_condition,media_condition,stock_quantity,cover_image_url,is_featured,description,created_at,categories(name)')
       .eq('status', 'active')
       .order('is_featured', { ascending: false })
       .order('created_at', { ascending: false });
@@ -30,7 +30,9 @@
       const price = Number(product.price || 0);
       const compareAt = Number(product.compare_at_price || 0);
       const conditions = [product.sleeve_condition && `Sleeve: <strong>${escapeHtml(product.sleeve_condition)}</strong>`, product.media_condition && `Media: <strong>${escapeHtml(product.media_condition)}</strong>`].filter(Boolean).join(', ');
-      return `<article class="product-card" data-search="${escapeHtml(`${product.title} ${product.artist || ''} ${product.categories?.name || ''}`.toLowerCase())}"><div class="cover-frame"><div class="cover-art n1">${image}</div></div><h3 class="product-name">${title}${product.artist ? ` — ${artist}` : ''}</h3>${conditions ? `<div class="product-grade">${conditions}</div>` : ''}<div class="stock">${Number(product.stock_quantity || 0) > 0 ? `In stock (${Number(product.stock_quantity)})` : 'Out of stock'}</div><div class="product-meta"><div class="price">${compareAt > price ? `<del style="font-size:12px;color:#777;font-weight:400">${formatPrice(compareAt)}</del> ` : ''}${formatPrice(price)} <small>incl. tax</small></div><div class="reviews">${escapeHtml(product.format || 'Vinyl Record')}</div></div><button class="add-cart" data-db-product="${escapeHtml(product.id)}" data-name="${title}" data-price="${price}" ${Number(product.stock_quantity || 0) < 1 ? 'disabled' : ''}>Add to cart</button></article>`;
+      const productInfo = [product.categories?.name, product.record_label, product.release_year].filter(Boolean).map(escapeHtml).join(' · ');
+      const description = product.description ? escapeHtml(product.description) : '';
+      return `<article class="product-card" data-search="${escapeHtml(`${product.title} ${product.artist || ''} ${product.categories?.name || ''}`.toLowerCase())}"><div class="cover-frame"><div class="cover-art n1">${image}</div></div>${product.is_featured ? '<span class="sale-tag">Featured</span>' : ''}<h3 class="product-name">${title}${product.artist ? ` — ${artist}` : ''}</h3>${productInfo ? `<div class="product-grade">${productInfo}</div>` : ''}${description ? `<div class="product-grade">${description}</div>` : ''}${conditions ? `<div class="product-grade">${conditions}</div>` : ''}<div class="stock">${Number(product.stock_quantity || 0) > 0 ? `In stock (${Number(product.stock_quantity)})` : 'Out of stock'}</div><div class="product-meta"><div class="price">${compareAt > price ? `<del style="font-size:12px;color:#777;font-weight:400">${formatPrice(compareAt)}</del> ` : ''}${formatPrice(price)} <small>incl. tax</small></div><div class="reviews">${escapeHtml(product.format || 'Vinyl Record')}</div></div><button class="add-cart" data-db-product="${escapeHtml(product.id)}" data-name="${title}" data-price="${price}" ${Number(product.stock_quantity || 0) < 1 ? 'disabled' : ''}>Add to cart</button></article>`;
     });
     const markup = cards.length ? cards.join('') : '<p class="catalog-empty">No records are listed yet. Check back soon.</p>';
     grids.forEach(grid => { grid.innerHTML = markup; });
