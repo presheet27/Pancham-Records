@@ -36,6 +36,7 @@ button { cursor: pointer; }
 .login-card { width: min(468px, 100%); background: rgba(255,255,255,.98); border-radius: 15px; padding: 0 30px 39px; box-shadow: 0 22px 55px rgba(2, 7, 27, .3); }
 .login-heading { margin: 0 -10px 50px; padding: 34px 22px 25px; color: white; background: linear-gradient(135deg, #f04a46, #ef393a); border-radius: 11px; text-align: center; font-size: 30px; font-weight: 800; box-shadow: 0 11px 19px rgba(41, 128, 129, .2); }
 .login-form { display: grid; gap: 20px; }
+.admin-login-help { margin: -4px 0 0; color: #65718a; font-size: 13px; line-height: 1.5; }
 .login-form input { width: 100%; border: 1px solid #ccd2dc; border-radius: 7px; padding: 16px; font-size: 16px; color: #3d4b66; outline: none; }
 .login-form input:focus { border-color: var(--coral); box-shadow: 0 0 0 3px rgba(240,68,66,.12); }
 .primary-button, .sign-out-button { border: 0; color: white; font-weight: 800; letter-spacing: .01em; border-radius: 7px; background: linear-gradient(135deg, #f24743, #ef383a); box-shadow: 0 5px 9px rgba(239, 56, 58, .24); }
@@ -290,11 +291,11 @@ th { position:relative; }
         <div class="login-card">
           <div class="login-heading">Pancham Records</div>
           <form id="login-form" class="login-form">
-            <label class="sr-only" for="email">Email</label>
-            <input id="email" type="email" placeholder="Email" autocomplete="email" />
+            <label class="sr-only" for="email">Admin Name</label>
+            <input id="email" type="text" placeholder="Admin Name" autocomplete="name" />
             <label class="sr-only" for="password">Password</label>
             <input id="password" type="password" placeholder="Password" autocomplete="current-password" />
-            <button class="primary-button" type="submit">SIGN IN</button>
+            <button class="primary-button" type="submit">OPEN ADMIN</button><p class="admin-login-help">The dashboard opens in preview. Supabase still requires an approved admin account to save product changes.</p>
           </form>
         </div>
       </section>

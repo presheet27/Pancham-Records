@@ -150,37 +150,47 @@
       .then(({ data, error }) => { if (error) throw error; return Boolean(data); });
   }
 
-  async function enterDashboard(user) {
-    currentUser = user;
-    const admin = await isAdmin(user.id);
-    if (!admin) {
-      await supabase.auth.signOut();
-      currentUser = null;
-      showLogin('This account is not on the admin list yet. Follow README-local-setup.md to grant admin access in Supabase.');
-      return;
+  async function enterDashboard(user, displayName = 'Admin') {
+    let admin = false;
+    if (user && supabase) {
+      try { admin = await isAdmin(user.id); } catch (error) { console.warn('Admin access check failed:', error.message); }
+      if (!admin) await supabase.auth.signOut();
     }
+    currentUser = admin ? user : null;
+    const userChip = document.querySelector('.user-chip');
+    if (userChip) userChip.textContent = `${displayName}${admin ? '' : ' · Preview'}`;
     login.classList.add('hidden');
     dashboard.classList.remove('hidden');
+    let note = document.getElementById('admin-access-note');
+    if (!note) {
+      note = document.createElement('p');
+      note.id = 'admin-access-note';
+      note.style.cssText = 'margin:0 0 18px;padding:12px 16px;border-radius:8px;font-size:13px;line-height:1.5;background:#fff4d6;color:#725200';
+      contentRoot.before(note);
+    }
+    note.textContent = admin
+      ? 'Supabase admin access is active. Product changes are saved to the shared catalog.'
+      : 'Preview access is open. Supabase still requires an approved admin account to save product changes.';
     try { await loadProducts(); }
-    catch (error) { showLogin(`Could not load products: ${error.message}`); }
+    catch (error) {
+      contentRoot.innerHTML = `<section class="empty-state"><h2>Supabase catalog unavailable</h2><p>${String(error.message || 'Check your connection.').replace(/[&<>"']/g, '')}</p></section>`;
+      if (!supabase) note.textContent = 'The admin preview is open, but Supabase is not connected right now.';
+    }
   }
 
   showLogin();
-  if (!supabase) {
-    showLogin('Supabase could not be reached. Check your internet connection and reload.');
-    return;
-  }
   form.addEventListener('submit', async event => {
     event.preventDefault();
     event.stopImmediatePropagation();
-    const button = form.querySelector('button[type="submit"]');
-    button.disabled = true;
-    showLogin('Signing in…');
-    const { data, error } = await supabase.auth.signInWithPassword({ email: document.getElementById('email').value.trim(), password: document.getElementById('password').value });
-    button.disabled = false;
-    if (error) return showLogin(error.message);
-    try { await enterDashboard(data.user); }
-    catch (failure) { showLogin(failure.message || 'Could not verify admin access.'); }
+    const name = document.getElementById('email').value.trim() || 'Admin';
+    const credential = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+    let user = null;
+    if (supabase && credential.includes('@') && password) {
+      const { data, error } = await supabase.auth.signInWithPassword({ email: credential, password });
+      if (!error) user = data.user;
+    }
+    await enterDashboard(user, name);
   }, true);
 
   document.getElementById('sign-out').addEventListener('click', async () => {
@@ -189,13 +199,15 @@
     showLogin();
   }, true);
 
-  supabase.auth.getSession().then(({ data }) => {
-    if (data.session?.user) enterDashboard(data.session.user).catch(error => showLogin(error.message));
-  });
-  supabase.channel('pancham-admin-catalog')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
-      if (!currentUser) return;
-      loadProducts().catch(error => console.error('Catalog refresh failed:', error.message));
-    })
-    .subscribe();
+  if (supabase) {
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user) enterDashboard(data.session.user, 'Admin').catch(error => console.error(error));
+    });
+    supabase.channel('pancham-admin-catalog')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
+        if (!currentUser) return;
+        loadProducts().catch(error => console.error('Catalog refresh failed:', error.message));
+      })
+      .subscribe();
+  }
 })();
