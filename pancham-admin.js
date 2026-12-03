@@ -60,7 +60,7 @@
     }).join('') : '';
     contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>Products</h2><div class="header-actions"><input id="product-search" class="search-input" type="search" placeholder="Search by Title..." value="${query.replace(/[&<>"']/g, '')}" /><button id="add-product" class="section-action" type="button">ADD PRODUCT</button></div></div><div class="table-wrap"><table><thead><tr>${['Product ID','Status','Name','Product Type','Category','Selling Price','MRP','Available','Sold','Action'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
     document.getElementById('product-search').addEventListener('input', event => renderProducts(event.target.value));
-    document.getElementById('add-product').addEventListener('click', () => openProductEditor());
+    document.getElementById('add-product').addEventListener('click', () => renderAddProduct());
     contentRoot.querySelectorAll('[data-product-edit]').forEach(button => button.addEventListener('click', () => {
       const product = catalog.find(item => item.id === button.dataset.productEdit);
       if (product) openProductEditor(product);
@@ -143,7 +143,181 @@
       }
     });
   }
-  window.openAddProductModal = () => openProductEditor();
+  window.openAddProductModal = () => renderAddProduct();
+
+  document.addEventListener('submit', async event => {
+    const form = event.target;
+    if (form?.id !== 'product-form') return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!currentUser) {
+      setSaveStatus(form, 'Sign in with an approved Supabase admin account to save this product.', true);
+      return;
+    }
+    if (!form.checkValidity()) {
+      form.reportValidity();
+      return;
+    }
+    const selectedImages = window.panchamSelectedProductImages || [];
+    const mediaEntries = [...form.querySelectorAll('#media-groups .media-entry')];
+    if (!selectedImages.length || !mediaEntries.length) {
+      setSaveStatus(form, 'Add at least one product image and create the media details before saving.', true);
+      return;
+    }
+
+    const submitButton = form.querySelector('button[type="submit"]');
+    submitButton.disabled = true;
+    setSaveStatus(form, 'Saving product and images to Supabase…');
+    const field = selector => form.querySelector(selector);
+    const value = selector => field(selector)?.value?.trim() || '';
+    const labelValue = label => [...form.querySelectorAll('label.floating-field')]
+      .find(item => item.textContent.toLowerCase().includes(label.toLowerCase()))?.querySelector('input')?.value || '';
+    const people = role => {
+      const box = [...form.querySelectorAll('.search-select')]
+        .find(item => item.dataset.role.toLowerCase() === role.toLowerCase());
+      return [...(box?.querySelectorAll('.person-chip') || [])];
+    };
+    const peopleValues = role => [...people(role)].map(chip => chip.dataset.name || chip.textContent.replace(/\s*×\s*$/, '').trim()).filter(Boolean);
+    const media = mediaEntries.map(entry => ({
+      title: entry.querySelector('.media-title-row input')?.value.trim() || '',
+      songs: [...entry.querySelectorAll('.media-song-card')].map(song => {
+        const selects = song.querySelectorAll('select');
+        return {
+          title: song.querySelector('input[placeholder="Title"]')?.value.trim() || '',
+          singers: selects[0]?.value || '',
+          lyricists: selects[1]?.value || '',
+          music_directors: selects[2]?.value || '',
+          side: selects[3]?.value || ''
+        };
+      })
+    }));
+    const productDetails = [...form.querySelectorAll('#detail-list .detail-row')].map(row => ({
+      key: row.querySelector('input')?.value.trim() || '',
+      description: row.querySelector('textarea')?.value.trim() || ''
+    })).filter(item => item.key || item.description);
+
+    let productId = null;
+    const uploadedPaths = [];
+    try {
+      const title = value('#product-step-add [placeholder="Title"]');
+      const seriesCode = value('#series-select');
+      const catalogueNumber = value('#product-step-add [placeholder="Catalogue Number"]');
+      const categoryName = value('[aria-label="Category"]');
+      let categoryId = null;
+      const categorySlug = categoryName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const { data: existingCategory, error: categoryLookupError } = await supabase.from('categories').select('id').eq('name', categoryName).maybeSingle();
+      if (categoryLookupError) throw categoryLookupError;
+      if (existingCategory) categoryId = existingCategory.id;
+      else {
+        const { data: newCategory, error: categoryInsertError } = await supabase.from('categories')
+          .insert({ name: categoryName, slug: categorySlug }).select('id').single();
+        if (categoryInsertError) throw categoryInsertError;
+        categoryId = newCategory.id;
+      }
+
+      const { data: existingSeries, error: seriesLookupError } = await supabase.from('catalog_series').select('id').eq('code', seriesCode).maybeSingle();
+      if (seriesLookupError) throw seriesLookupError;
+      let seriesId = existingSeries?.id;
+      if (!seriesId) {
+        const { data: newSeries, error: seriesInsertError } = await supabase.from('catalog_series')
+          .insert({ code: seriesCode, name: seriesCode }).select('id').single();
+        if (seriesInsertError) throw seriesInsertError;
+        seriesId = newSeries.id;
+      }
+
+      const imageUrls = [];
+      for (const [index, file] of selectedImages.entries()) {
+        const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]/g, '-');
+        const storagePath = `products/${Date.now()}-${index}-${safeName}`;
+        const { error: uploadError } = await supabase.storage.from('product-images').upload(storagePath, file, {
+          cacheControl: '3600', upsert: false, contentType: file.type
+        });
+        if (uploadError) throw uploadError;
+        uploadedPaths.push(storagePath);
+        imageUrls.push(supabase.storage.from('product-images').getPublicUrl(storagePath).data.publicUrl);
+      }
+
+      const artists = peopleValues('Artists');
+      const slugBase = title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const numericSerial = /^\d+$/.test(catalogueNumber) ? Number(catalogueNumber) : null;
+      const payload = {
+        product_code: `${seriesCode}${catalogueNumber}`,
+        catalog_series_id: seriesId,
+        serial_number: numericSerial,
+        title,
+        slug: `${slugBase}-${Date.now().toString(36)}`,
+        artist: artists[0] || null,
+        record_label: value('#product-step-add [placeholder="Label"]') || null,
+        release_year: value('#product-step-add [placeholder="Year"]') ? Number(value('#product-step-add [placeholder="Year"]')) : null,
+        format: value('[aria-label="Product Type"]'),
+        category_id: categoryId,
+        description: value('#product-step-add textarea.description') || null,
+        price: Number(value('[aria-label="Selling Price"]')),
+        compare_at_price: Number(value('[aria-label="MRP"]') || 0),
+        currency: 'INR',
+        stock_quantity: Number(value('#quantity-available') || 0),
+        status: 'active',
+        cover_image_url: imageUrls[0] || null,
+        condition_type: value('#condition-type'),
+        condition_of_cover: value('#condition-cover') || null,
+        condition_of_record: value('#condition-record') || null,
+        max_quantity: Number(labelValue('Max Quantity') || 0),
+        free_courier_charge: Boolean(form.querySelector('.toggle-input')?.checked),
+        artists,
+        lyricists: peopleValues('lyricists'),
+        music_directors: peopleValues('Music Directors'),
+        country: value('#product-step-add [placeholder="Country"]'),
+        language: value('#language-search'),
+        product_tag: form.querySelector('[name="product-tag"]:checked')?.value || null,
+        product_details: productDetails,
+        media_count: mediaEntries.length,
+        media
+      };
+
+      const { data: savedProduct, error: productError } = await supabase.from('products').insert(payload).select('id').single();
+      if (productError) throw productError;
+      productId = savedProduct.id;
+      const imageRows = imageUrls.map((url, index) => ({
+        product_id: productId,
+        image_url: url,
+        alt_text: `${title} image ${index + 1}`,
+        display_order: index
+      }));
+      const { error: imageRowsError } = await supabase.from('product_images').insert(imageRows);
+      if (imageRowsError) throw imageRowsError;
+
+      await loadProducts();
+      window.panchamUnsaved = false;
+      document.getElementById('product-modal-backdrop')?.remove();
+      const toast = document.createElement('div');
+      toast.className = 'success-toast';
+      toast.textContent = `${title} saved to Supabase and published to PR User.`;
+      document.body.append(toast);
+      setTimeout(() => toast.remove(), 7000);
+    } catch (error) {
+      if (productId) {
+        await supabase.from('product_images').delete().eq('product_id', productId);
+        await supabase.from('products').delete().eq('id', productId);
+      }
+      if (uploadedPaths.length) await supabase.storage.from('product-images').remove(uploadedPaths);
+      setSaveStatus(form, error.message || 'Could not save the product.', true);
+      submitButton.disabled = false;
+    }
+  }, true);
+
+  function setSaveStatus(form, message, isError = false) {
+    let status = form.querySelector('#supabase-product-save-status');
+    if (!status) {
+      status = document.createElement('p');
+      status.id = 'supabase-product-save-status';
+      status.setAttribute('role', 'status');
+      status.className = 'save-note';
+      const buttons = form.querySelector('.form-submit');
+      (buttons || form).before(status);
+    }
+    status.textContent = message;
+    status.style.color = isError ? '#b42318' : '#24693a';
+  }
 
   function isAdmin(userId) {
     return supabase.from('admin_users').select('user_id').eq('user_id', userId).maybeSingle()
