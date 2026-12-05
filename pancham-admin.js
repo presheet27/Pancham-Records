@@ -33,7 +33,7 @@
     return {
       id: product.product_code || product.id.slice(0, 8),
       dbId: product.id,
-      status: String(product.status || 'draft').toUpperCase(),
+      status: String(product.status || 'inactive').toLowerCase() === 'active' ? 'ACTIVE' : 'INACTIVE',
       name: product.title,
       type: product.format || 'Vinyl Record',
       category: product.categories?.name || '',
@@ -55,6 +55,31 @@
     return catalog;
   }
 
+  function openProductPopup(productId, duplicate = false) {
+    if (document.getElementById('admin-product-popup')) return;
+    if (!document.getElementById('admin-product-popup-style')) {
+      const style = document.createElement('style');
+      style.id = 'admin-product-popup-style';
+      style.textContent = '.admin-product-popup-window{width:min(1280px,96vw);height:min(94vh,1000px);max-height:94vh;display:flex;flex-direction:column;overflow:hidden}.admin-product-popup-frame{display:block;flex:1;width:100%;min-height:0;border:0;background:#eef2f7}.inactive-pill{display:inline-flex;align-items:center;background:#fee2e2;color:#b42318;border-radius:6px;padding:8px 13px;font-weight:700}.active-pill{display:inline-flex;align-items:center;background:#dff5e4;color:#18843b;border-radius:6px;padding:8px 13px;font-weight:700}';
+      document.head.append(style);
+    }
+    const popup = document.createElement('div');
+    popup.id = 'admin-product-popup';
+    popup.className = 'product-modal-backdrop';
+    const url = `/update-product.html?id=${encodeURIComponent(productId)}${duplicate ? '&duplicate=1' : ''}&embedded=1`;
+    const title = duplicate ? 'Duplicate Product' : 'Update Product';
+    popup.innerHTML = `<section class="product-modal-window admin-product-popup-window" role="dialog" aria-modal="true" aria-labelledby="admin-product-popup-title"><header class="product-modal-header"><h2 id="admin-product-popup-title">${title}</h2><button type="button" data-popup-close aria-label="Close product editor">×</button></header><iframe class="admin-product-popup-frame" title="${title}" src="${url}"></iframe></section>`;
+    popup.querySelector('[data-popup-close]').addEventListener('click', () => popup.remove());
+    popup.addEventListener('click', event => { if (event.target === popup) popup.remove(); });
+    document.body.append(popup);
+  }
+
+  window.addEventListener('message', event => {
+    if (event.origin !== location.origin) return;
+    if (event.data?.type === 'pancham-close-product-popup') document.getElementById('admin-product-popup')?.remove();
+    if (event.data?.type === 'pancham-product-saved') loadProducts().catch(error => console.error('Product refresh failed:', error.message));
+  });
+
   function renderProducts(query = '') {
     const needle = query.trim().toLowerCase();
     const filtered = catalog.filter(product => `${product.title} ${product.artist || ''} ${product.categories?.name || ''}`.toLowerCase().includes(needle));
@@ -62,89 +87,25 @@
       const p = displayProduct(product);
       const code = String(p.id).replace(/[&<>"']/g, '');
       const title = String(p.name).replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[char]);
-      return `<tr><td>${code}</td><td><span class="active-pill">${p.status}</span></td><td>${title}</td><td>${p.type}</td><td>${p.category}</td><td>${p.price.replace('₹','')}</td><td>${p.mrp.replace('₹','')}</td><td>${p.available}</td><td>${p.sold}</td><td class="product-actions"><button class="product-open" type="button" data-product-edit="${product.id}">OPEN</button><button class="product-duplicate" type="button" data-product-duplicate="${product.id}">DUPLICATE</button></td></tr>`;
+      const statusClass = p.status === 'ACTIVE' ? 'active-pill' : 'inactive-pill';
+      return `<tr><td>${code}</td><td><span class="${statusClass}">${p.status}</span></td><td>${title}</td><td>${p.type}</td><td>${p.category}</td><td>${p.price.replace('₹','')}</td><td>${p.mrp.replace('₹','')}</td><td>${p.available}</td><td>${p.sold}</td><td class="product-actions"><button class="product-open" type="button" data-product-edit="${product.id}">OPEN</button><button class="product-duplicate" type="button" data-product-duplicate="${product.id}">DUPLICATE</button></td></tr>`;
     }).join('') : '';
     contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>Products</h2><div class="header-actions"><input id="product-search" class="search-input" type="search" placeholder="Search by Title..." value="${query.replace(/[&<>"']/g, '')}" /><button id="add-product" class="section-action" type="button">ADD PRODUCT</button></div></div><div class="table-wrap"><table><thead><tr>${['Product ID','Status','Name','Product Type','Category','Selling Price','MRP','Available','Sold','Action'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
     document.getElementById('product-search').addEventListener('input', event => renderProducts(event.target.value));
     document.getElementById('add-product').addEventListener('click', () => renderAddProduct());
     contentRoot.querySelectorAll('[data-product-edit]').forEach(button => button.addEventListener('click', () => {
-      location.assign(`/update-product.html?id=${encodeURIComponent(button.dataset.productEdit)}`);
+      openProductPopup(button.dataset.productEdit);
     }));
     contentRoot.querySelectorAll('[data-product-duplicate]').forEach(button => button.addEventListener('click', () => {
       const product = catalog.find(item => item.id === button.dataset.productDuplicate);
-      if (product) duplicateProduct(product, button);
+      if (!currentUser) {
+        window.alert('Sign in with an approved admin account to duplicate products.');
+        return;
+      }
+      if (product) openProductPopup(product.id, true);
     }));
   }
   window.renderProducts = renderProducts;
-
-  async function duplicateProduct(product, button) {
-    if (!currentUser) {
-      window.alert('Sign in with an approved admin account to duplicate products.');
-      return;
-    }
-    button.disabled = true;
-    const originalText = button.textContent;
-    button.textContent = 'COPYING…';
-    let duplicateId = null;
-    try {
-      const copy = {
-        product_code: `PR-DUP-${Date.now().toString().slice(-8)}`,
-        catalog_series_id: product.catalog_series_id || null,
-        serial_number: null,
-        title: `${product.title} (Copy)`,
-        slug: `${(product.slug || product.title).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-copy-${Date.now().toString(36)}`,
-        artist: product.artist || null,
-        record_label: product.record_label || null,
-        release_year: product.release_year || null,
-        format: product.format || 'Vinyl Record',
-        category_id: product.category_id || null,
-        description: product.description || null,
-        price: Number(product.price || 0),
-        compare_at_price: product.compare_at_price == null ? null : Number(product.compare_at_price),
-        currency: product.currency || 'INR',
-        sleeve_condition: product.sleeve_condition || null,
-        media_condition: product.media_condition || null,
-        stock_quantity: Number(product.stock_quantity || 0),
-        sold_quantity: 0,
-        status: 'draft',
-        cover_image_url: product.cover_image_url || null,
-        is_featured: false,
-        condition_type: product.condition_type || null,
-        condition_of_cover: product.condition_of_cover || null,
-        condition_of_record: product.condition_of_record || null,
-        max_quantity: Number(product.max_quantity || 0),
-        free_courier_charge: Boolean(product.free_courier_charge),
-        artists: Array.isArray(product.artists) ? product.artists : [],
-        lyricists: Array.isArray(product.lyricists) ? product.lyricists : [],
-        music_directors: Array.isArray(product.music_directors) ? product.music_directors : [],
-        country: product.country || null,
-        language: product.language || null,
-        product_tag: product.product_tag || null,
-        product_details: Array.isArray(product.product_details) ? product.product_details : [],
-        media_count: Number(product.media_count || 0),
-        media: Array.isArray(product.media) ? product.media : []
-      };
-      const { data, error } = await supabase.from('products').insert(copy).select('id').single();
-      if (error) throw error;
-      duplicateId = data.id;
-      const { data: images, error: imagesError } = await supabase.from('product_images').select('image_url,alt_text,display_order').eq('product_id', product.id).order('display_order', { ascending: true });
-      if (imagesError) throw imagesError;
-      if (images?.length) {
-        const { error: insertImagesError } = await supabase.from('product_images').insert(images.map(image => ({ ...image, product_id: duplicateId })));
-        if (insertImagesError) throw insertImagesError;
-      }
-      await loadProducts();
-      location.assign(`/update-product.html?id=${encodeURIComponent(duplicateId)}`);
-    } catch (error) {
-      if (duplicateId) {
-        await supabase.from('product_images').delete().eq('product_id', duplicateId);
-        await supabase.from('products').delete().eq('id', duplicateId);
-      }
-      window.alert(`Could not duplicate this product: ${error.message || 'Please try again.'}`);
-      button.disabled = false;
-      button.textContent = originalText;
-    }
-  }
 
   function openProductEditor(product = null) {
     if (document.getElementById('pancham-product-editor')) return;
@@ -160,7 +121,7 @@
       <label>Price (INR)<input name="price" type="number" min="0" step="0.01" value="${esc(p.price ?? '')}" required></label>
       <label>Compare at price (INR)<input name="compare_at_price" type="number" min="0" step="0.01" value="${esc(p.compare_at_price ?? '')}"></label>
       <label>Quantity available<input name="stock_quantity" type="number" min="0" step="1" value="${esc(p.stock_quantity ?? 0)}" required></label>
-      <label>Status<select name="status"><option value="active" ${p.status === 'active' || !p.status ? 'selected' : ''}>Active (visible on PR User)</option><option value="draft" ${p.status === 'draft' ? 'selected' : ''}>Draft</option><option value="inactive" ${p.status === 'inactive' ? 'selected' : ''}>Inactive</option><option value="archived" ${p.status === 'archived' ? 'selected' : ''}>Archived</option></select></label>
+      <label>Status<select name="status"><option value="active" ${p.status === 'active' || !p.status ? 'selected' : ''}>Active (visible on PR User)</option><option value="inactive" ${p.status === 'inactive' ? 'selected' : ''}>Inactive (hidden from PR User)</option></select></label>
       <label class="span-all">Cover image URL<input name="cover_image_url" type="url" value="${esc(p.cover_image_url)}" placeholder="https://..."></label>
       <label class="span-all">Description<textarea name="description" class="description">${esc(p.description)}</textarea></label>
       <label class="switch-line"><input name="is_featured" type="checkbox" ${p.is_featured ? 'checked' : ''}> Featured</label>
@@ -340,7 +301,7 @@
         compare_at_price: Number(value('[aria-label="MRP"]') || 0),
         currency: 'INR',
         stock_quantity: Number(value('#quantity-available') || 0),
-        status: 'active',
+        status: value('[aria-label="Status"]').toLowerCase(),
         cover_image_url: imageUrls[0] || null,
         condition_type: value('#condition-type'),
         condition_of_cover: value('#condition-cover') || null,
