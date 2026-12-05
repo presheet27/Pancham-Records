@@ -109,14 +109,14 @@ tbody tr:last-child td { border-bottom: 0; }
 .product-modal-header { display:flex; align-items:center; justify-content:space-between; padding:16px 24px; border-bottom:1px solid #e5e7ec; background:#fff; }
 .product-modal-header h2 { margin:0; color:#344764; font-size:19px; }
 .product-modal-header button { width:38px; height:38px; border:0; border-radius:50%; background:#f1f3f7; color:#52617a; font-size:25px; cursor:pointer; }
-.product-stepper { display:flex; align-items:center; gap:16px; padding:14px 28px 12px; border-bottom:1px solid #e5e7ec; background:#fff; }
+.product-stepper { display:flex; align-items:center; justify-content:center; gap:24px; padding:14px 28px 12px; border-bottom:1px solid #e5e7ec; background:#fff; }
 .product-step-indicator { min-width:110px; display:flex; flex-direction:column; align-items:center; gap:5px; border:0; background:transparent; color:#79839b; cursor:pointer; }
 .product-step-indicator span { width:26px; height:26px; display:grid; place-items:center; border:1px solid #cfd5df; border-radius:50%; background:#fff; font-size:12px; }
 .product-step-indicator small { font-size:11px; white-space:nowrap; }
 .product-step-indicator.active { color:#267de2; }
 .product-step-indicator.active span { border-color:#267de2; background:#267de2; color:#fff; }
 .product-step-indicator:disabled { cursor:default; opacity:.72; }
-.product-stepper > i { flex:0 1 52%; max-width:620px; height:1px; background:#dfe3ea; }
+.product-stepper > i { flex:0 1 220px; max-width:220px; height:1px; background:#dfe3ea; }
 .product-modal-scroll { flex:1; min-height:0; overflow:auto; padding:20px; background:var(--canvas); }
 .product-modal-scroll .product-form { padding:0; }
 .product-stage { min-width:0; }
@@ -169,6 +169,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .file-label { display:grid; gap:12px; color:#687895; }
 .form-submit { display:flex; justify-content:flex-end; }
 #product-step-add .form-submit { margin-top:28px; }
+.media-count-control{display:flex;align-items:center;gap:12px;margin-top:22px;color:#65728a}.media-count-control input{width:110px!important;height:44px;padding:10px!important}
 .sidebar { position:sticky; top:0; height:100vh; min-height:0; }
 .sidebar-nav { padding:12px 0; gap:1px; flex:1; align-content:space-evenly; }
 .nav-item { padding-top:clamp(8px,1.5vh,14px); padding-bottom:clamp(8px,1.5vh,14px); font-size:clamp(12px,1.1vw,15px); }
@@ -398,9 +399,9 @@ function renderAddProduct() {
     ${["Artists","lyricists","Music Directors"].map((role,i)=>`<div class="search-select" data-role="${role}"><input class="wide-select person-search" placeholder="Select ${role}" autocomplete="off"><div class="select-menu hidden"></div><div class="selected-chips"></div></div>`).join("")}
     <input class="wide-select" placeholder="Country" required><div class="tag-layout"><div class="language-select"><input id="language-search" placeholder="Language" autocomplete="off" required><div id="language-menu" class="select-menu hidden">${["Hindi","English","Marathi","Urdu","Punjabi","Bengali","Tamil","Telugu","Malayalam","Others"].map(x=>`<button type="button" data-language="${x}">${x}</button>`).join("")}</div></div><div class="tag-options">${["Exclusive","Prebooking","Bestseller","Premium","Rare","Coming Soon","Latest Releases","On Discount","Combo"].map(t=>`<label><input type="radio" name="product-tag" value="${t}"> ${t}</label>`).join("")}</div></div>
     <section class="detail-section"><h3>Details</h3><div id="detail-list"><div class="detail-row"><button type="button" class="remove-detail" aria-label="Remove detail">×</button><input placeholder="Key"><textarea placeholder="Description"></textarea></div></div><button id="add-detail" type="button" class="pink-button">ADD DETAIL</button></section>
-    <label class="file-label">Product Images<input id="product-images" type="file" accept="image/*" multiple><span class="image-help">Choose up to 10 images. They upload in the order selected; the first image is the cover.</span><div id="image-preview-list" class="image-preview-list"></div></label>
+    <label class="file-label">Product Images<input id="product-images" type="file" accept="image/*" multiple><span class="image-help">Choose up to 10 images. Use the arrows to set upload order; image 1 is the cover.</span><div id="image-preview-list" class="image-preview-list"></div></label>
     <h3 class="subsection-title">Cassetes</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Action</th></tr></thead><tbody></tbody></table><div class="table-footer">Rows per page: &nbsp; <strong>100</strong><span>0–0 of 0</span></div></div>
-    <h3 class="subsection-title">Product Catalogue</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Series ID</th><th>Catalogue ID</th><th>Status</th><th>Invoice ID</th></tr></thead><tbody></tbody></table><div class="table-footer">Rows per page: &nbsp; <strong>100</strong><span>0–0 of 0</span></div></div>
+    <h3 class="subsection-title">Product Catalogue</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Series ID</th><th>Catalogue ID</th><th>Status</th><th>Invoice ID</th></tr></thead><tbody></tbody></table><div class="table-footer">Rows per page: &nbsp; <strong>100</strong><span>0–0 of 0</span></div></div><label class="media-count-control" for="media-count-input">Number of media sections<input id="media-count-input" type="number" min="1" max="50" value="1" required></label>
     <div class="form-submit"><button id="continue-to-media" class="section-action solid compact-action" type="button">CONTINUE TO MEDIA</button></div>
   </section></div><section id="product-step-media" class="product-stage hidden"><section class="panel media-panel"><div class="panel-header"><h2>Media</h2><button id="media-update" class="section-action" type="button">UPDATE</button></div><div id="media-count-summary" class="media-count-summary"></div><div id="media-groups" class="media-groups"></div><div class="form-submit"><button class="section-action solid compact-action" type="submit" disabled>CREATE</button></div></section></section></form></div></section></div>`);
   const form=document.querySelector("#product-form");
@@ -426,11 +427,9 @@ function renderAddProduct() {
   };
   document.querySelector("#continue-to-media").addEventListener("click",()=>{
     updateCreateEnabled();
-    if(!form.checkValidity()) { form.reportValidity(); showAddProductMessage(form,"Please complete the required product fields and choose at least one person for each credit field.",true); return; }
+    if(!form.checkValidity()) { form.reportValidity(); showAddProductMessage(form,"Please complete all required fields before continuing.",true); return; }
     if(!selectedImages.length) { showAddProductMessage(form,"Add at least one product image before continuing.",true); imageInput.focus(); return; }
-    const mediaAnswer=window.prompt("Enter the number of records/media sections to add (1–50):","1");
-    if(mediaAnswer===null)return;
-    const count=Number(mediaAnswer.trim());
+    const count=Number(document.querySelector("#media-count-input").value);
     if(!Number.isInteger(count)||count<1||count>50){showAddProductMessage(form,"Enter a whole number from 1 to 50 for the media count.",true);return;}
     showAddProductMessage(form,"");
     buildMediaSections(count);
@@ -464,14 +463,13 @@ function renderAddProduct() {
   });
   const langInput=document.querySelector("#language-search"), langMenu=document.querySelector("#language-menu"); langInput.addEventListener("focus",()=>langMenu.classList.remove("hidden")); langInput.addEventListener("input",()=>{const q=langInput.value.toLowerCase();langMenu.querySelectorAll("button").forEach(b=>b.hidden=!b.dataset.language.toLowerCase().includes(q));langMenu.classList.remove("hidden");});langMenu.addEventListener("click",e=>{if(e.target.dataset.language){langInput.value=e.target.dataset.language;langMenu.classList.add("hidden");}});
   let selectedImages=[]; const imageInput=document.querySelector("#product-images"), preview=document.querySelector("#image-preview-list");
-  const drawImages=()=>{window.panchamSelectedProductImages=selectedImages;preview.innerHTML=selectedImages.map((file,i)=>`<div class="image-preview-card"><img src="${URL.createObjectURL(file)}" alt="Selected product image ${i+1}"><div class="image-controls"><span>${i+1}</span><button type="button" class="remove-image" data-remove="${i}" aria-label="Remove image" title="Delete image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v5m4-5v5"/></svg></button></div></div>`).join("");updateCreateEnabled();};
-  imageInput.addEventListener("change",()=>{const incoming=[...imageInput.files].filter(f=>f.type.startsWith("image/"));const room=Math.max(0,10-selectedImages.length);if(!incoming.length){showAddProductMessage(form,"Choose image files in a supported format.",true);}else if(incoming.length>room){showAddProductMessage(form,`Only ${room} more image${room===1?" is":"s are"} allowed. The first 10 selected images are kept in selection order.`,true);}else{showAddProductMessage(form,"");}selectedImages=[...selectedImages,...incoming].slice(0,10);imageInput.value="";drawImages();});
-  preview.addEventListener("click",e=>{const control=e.target.closest("button.remove-image");if(!control)return;selectedImages.splice(Number(control.dataset.remove),1);drawImages();});
+  const drawImages=()=>{window.panchamSelectedProductImages=selectedImages;preview.innerHTML=selectedImages.map((file,i)=>`<div class="image-preview-card"><img src="${URL.createObjectURL(file)}" alt="Selected product image ${i+1}"><div class="image-controls"><button type="button" data-move="-1" data-index="${i}" aria-label="Move image earlier" ${i===0?"disabled":""}>‹</button><span>${i+1}</span><button type="button" data-move="1" data-index="${i}" aria-label="Move image later" ${i===selectedImages.length-1?"disabled":""}>›</button><button type="button" class="remove-image" data-remove="${i}" aria-label="Remove image" title="Delete image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v5m4-5v5"/></svg></button></div></div>`).join("");updateCreateEnabled();};
+  preview.addEventListener("click",e=>{const control=e.target.closest("button");if(!control)return;if(control.dataset.remove!==undefined){selectedImages.splice(Number(control.dataset.remove),1);drawImages();return;}const idx=Number(control.dataset.index),move=Number(control.dataset.move);if(control.dataset.move&&selectedImages[idx+move]){[selectedImages[idx],selectedImages[idx+move]]=[selectedImages[idx+move],selectedImages[idx]];drawImages();}});
   document.querySelector("#quantity-available").addEventListener("input",e=>{const qty=Number(e.target.value);const stock=document.querySelector("#stock-state");stock.textContent=qty<=0?"Out of Stock":qty<5?"Low Stock":"In Stock";stock.classList.toggle("in-stock",qty>=5);stock.classList.toggle("low-stock",qty>0&&qty<5);});
   function updateCreateEnabled(){
-    const peopleValid=[...form.querySelectorAll(".search-select")].every(box=>{const input=box.querySelector(".person-search"),hasSelection=box.querySelector(".selected-chips").children.length>0;input.setCustomValidity(hasSelection?"":"Select at least one name.");return hasSelection;});
+    [...form.querySelectorAll(".search-select .person-search")].forEach(input=>input.setCustomValidity(""));
     document.querySelector("#continue-to-media").disabled=false;
-    const valid=form.checkValidity()&&selectedImages.length>0&&peopleValid&&mediaCount>0;
+    const valid=form.checkValidity()&&selectedImages.length>0&&mediaCount>0;
     document.querySelector("#product-step-media .form-submit button[type=submit]").disabled=!valid;
   }
   form.addEventListener("input",updateCreateEnabled);form.addEventListener("change",updateCreateEnabled);
