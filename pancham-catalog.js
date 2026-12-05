@@ -2,74 +2,153 @@
   const client = await window.panchamSupabaseReady;
   if (!client) return;
 
-  const grids = ['arrivalGrid', 'sellerGrid', 'arrivalPageGrid']
-    .map(id => document.getElementById(id))
-    .filter(Boolean);
-  const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  })[char]);
-  const formatPrice = value => `₹${Number(value || 0).toLocaleString('en-IN')}`;
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[char]);
+  const price = value => `₹${Number(value || 0).toLocaleString('en-IN')}`;
+  let activeProducts = [];
+  let currentSession = null;
+  const preownedSection = document.createElement('section');
+  preownedSection.className = 'section gray';
+  preownedSection.id = 'pre-owned';
+  preownedSection.innerHTML = '<div class="wrap"><div class="section-heading"><h2>Pre-Owned</h2></div><div class="product-grid" id="preownedGrid"></div></div>';
+  document.getElementById('new-arrivals')?.after(preownedSection);
 
-  async function refreshCatalog() {
-    const { data, error } = await client.from('products')
-      .select('id,title,artist,artists,lyricists,music_directors,record_label,release_year,format,price,compare_at_price,currency,sleeve_condition,media_condition,stock_quantity,cover_image_url,is_featured,description,created_at,categories(name),condition_type,condition_of_cover,condition_of_record,max_quantity,free_courier_charge,country,language,product_tag,product_details,media_count,media')
-      .eq('status', 'active')
-      .order('is_featured', { ascending: false })
-      .order('created_at', { ascending: false });
-    if (error) {
-      console.error('Could not load the Pancham Records catalog:', error.message);
-      return;
-    }
-
-    const cards = (data || []).map(product => {
-      const title = escapeHtml(product.title);
-      const credits = Array.isArray(product.artists) && product.artists.length ? product.artists : [product.artist].filter(Boolean);
-      const artist = escapeHtml(credits.join(', ') || product.categories?.name || 'Pancham Records');
-      const image = product.cover_image_url
-        ? `<img src="${escapeHtml(product.cover_image_url)}" alt="${title}" loading="lazy" style="width:100%;height:100%;object-fit:cover">`
-        : `<div class="art-copy">${title}<small>${artist}</small></div>`;
-      const price = Number(product.price || 0);
-      const compareAt = Number(product.compare_at_price || 0);
-      const conditions = [product.sleeve_condition && `Sleeve: <strong>${escapeHtml(product.sleeve_condition)}</strong>`, product.media_condition && `Media: <strong>${escapeHtml(product.media_condition)}</strong>`, product.condition_of_cover && `Cover: <strong>${escapeHtml(product.condition_of_cover)}</strong>`, product.condition_of_record && `Record: <strong>${escapeHtml(product.condition_of_record)}</strong>`].filter(Boolean).join(', ');
-      const productInfo = [product.categories?.name, product.record_label, product.release_year, product.country, product.language, product.condition_type, Number(product.max_quantity) > 0 ? `Max quantity ${Number(product.max_quantity)}` : '', product.free_courier_charge ? 'Free courier' : ''].filter(Boolean).map(escapeHtml).join(' · ');
-      const description = product.description ? escapeHtml(product.description) : '';
-      const extraCredits = [
-        ...(Array.isArray(product.lyricists) ? product.lyricists.map(name => `Lyricists: ${name}`) : []),
-        ...(Array.isArray(product.music_directors) ? product.music_directors.map(name => `Music director: ${name}`) : [])
-      ].map(escapeHtml).join(' · ');
-      const detailText = Array.isArray(product.product_details) ? product.product_details.map(item => `${item.key}: ${item.description}`).filter(item => item !== ': ').map(escapeHtml).join(' · ') : '';
-      const mediaText = Array.isArray(product.media) ? product.media.map(item => `${item.title || 'Media'}${item.songs?.length ? ` (${item.songs.length} tracks)` : ''}`).map(escapeHtml).join(' · ') : '';
-      return `<article class="product-card" data-product-id="${escapeHtml(product.id)}" data-search="${escapeHtml(`${product.title} ${credits.join(' ')} ${product.categories?.name || ''}`.toLowerCase())}" tabindex="0" aria-label="Open details for ${title}"><div class="cover-frame"><div class="cover-art n1">${image}</div></div>${product.is_featured ? '<span class="sale-tag">Featured</span>' : ''}${product.product_tag ? `<span class="sale-tag">${escapeHtml(product.product_tag)}</span>` : ''}<h3 class="product-name">${title}${artist ? ` — ${artist}` : ''}</h3><a class="view-record" href="/record-details.html?id=${encodeURIComponent(product.id)}">View record details <span>→</span></a>${productInfo ? `<div class="product-grade">${productInfo}</div>` : ''}${extraCredits ? `<div class="product-grade">${extraCredits}</div>` : ''}${description ? `<div class="product-grade">${description}</div>` : ''}${detailText ? `<div class="product-grade">${detailText}</div>` : ''}${mediaText ? `<div class="product-grade">${mediaText}</div>` : ''}${conditions ? `<div class="product-grade">${conditions}</div>` : ''}<div class="stock">${Number(product.stock_quantity || 0) > 0 ? `In stock (${Number(product.stock_quantity)})` : 'Out of stock'}</div><div class="product-meta"><div class="price">${compareAt > price ? `<del style="font-size:12px;color:#777;font-weight:400">${formatPrice(compareAt)}</del> ` : ''}${formatPrice(price)} <small>incl. tax</small></div><div class="reviews">${escapeHtml(product.format || 'Vinyl Record')}${Number(product.media_count) ? ` · ${Number(product.media_count)} records` : ''}</div></div><button class="add-cart" data-db-product="${escapeHtml(product.id)}" data-name="${title}" data-price="${price}" ${Number(product.stock_quantity || 0) < 1 ? 'disabled' : ''}>Add to cart</button></article>`;
-    });
-    const markup = cards.length ? cards.join('') : '<p class="catalog-empty">No records are listed yet. Check back soon.</p>';
-    grids.forEach(grid => { grid.innerHTML = markup; });
+  function productCard(product) {
+    const title = esc(product.title);
+    const artists = Array.isArray(product.artists) && product.artists.length ? product.artists.join(', ') : product.artist || '';
+    const artistText = esc(artists);
+    const cover = product.cover_image_url || product.product_images?.[0]?.image_url;
+    const available = Number(product.stock_quantity || 0);
+    const condition = String(product.condition_type || '').toLowerCase() === 'preowned' ? 'Pre-Owned' : 'New';
+    const edition = Array.isArray(product.product_details) ? product.product_details.find(item => /edition|pressing|type/i.test(item.key || ''))?.description : '';
+    const image = cover ? `<img src="${esc(cover)}" alt="${title}" loading="lazy">` : `<span>${title}</span>`;
+    return `<article class="product-card pancham-live-card" data-product-url="record-details.html?id=${encodeURIComponent(product.id)}" tabindex="0" aria-label="Open details for ${title}">
+      <div class="live-card-image">${image}<span class="condition-badge">${condition}</span>${available > 0 && available <= 2 ? `<span class="stock-badge">Only ${available} left</span>` : ''}</div>
+      <div class="live-card-copy"><h3 class="product-name">${title}</h3><p class="live-edition">${esc(edition || [product.format,product.categories?.name].filter(Boolean).join(' · '))}</p>${artistText ? `<p class="live-artists">${artistText}</p>` : ''}<p class="live-condition">${esc(product.condition_of_record || product.media_condition || (condition === 'Pre-Owned' ? 'Pre-Owned' : 'New'))}</p><div class="live-card-price"><strong>${price(product.price)}</strong>${Number(product.compare_at_price || 0) > Number(product.price || 0) ? `<del>${price(product.compare_at_price)}</del>` : ''}</div><button class="add-cart" data-db-product="${esc(product.id)}" data-name="${title}" data-price="${Number(product.price || 0)}" ${available < 1 ? 'disabled' : ''}>${currentSession ? 'Add to Cart' : 'Login to Shop'}</button></div>
+    </article>`;
   }
 
-  await refreshCatalog();
-  client.channel('pancham-public-catalog')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, refreshCatalog)
-    .subscribe();
+  function renderTagGroups(products) {
+    const grid = document.querySelector('#genres .genre-grid');
+    if (!grid) return;
+    grid.classList.add('catalog-loaded');
+    const groups = [...new Set(products.map(p => p.product_tag).filter(Boolean))].slice(0,8);
+    grid.innerHTML = groups.length ? groups.map((tag,index) => {
+      const item = products.find(p => p.product_tag === tag);
+      const src = item?.cover_image_url || item?.product_images?.[0]?.image_url;
+      return `<article class="genre-card"><div class="genre-photo">${src ? `<img src="${esc(src)}" alt="${esc(tag)}" loading="lazy">` : ''}</div><div class="genre-info"><h3>${esc(tag)}</h3><p>${esc(item?.categories?.name || item?.format || 'Explore records in this collection.')}</p></div></article>`;
+    }).join('') : '<p class="catalog-empty">No product collections have been tagged yet.</p>';
+  }
 
-  document.addEventListener('click', event => {
-    const card = event.target.closest('.product-card[data-product-id]');
-    if (card && !event.target.closest('a,button,input,select,textarea')) {
-      location.assign(`/record-details.html?id=${encodeURIComponent(card.dataset.productId)}`);
+  async function loadCatalog() {
+    const { data, error } = await client.from('products')
+      .select('id,admin_product_number,title,artist,artists,lyricists,music_directors,record_label,release_year,format,product_code,price,compare_at_price,currency,condition_type,condition_of_cover,condition_of_record,sleeve_condition,media_condition,stock_quantity,max_quantity,cover_image_url,is_featured,created_at,product_tag,country,language,description,product_details,media_count,media,categories(name),product_images(image_url,display_order)')
+      .eq('status','active').gt('stock_quantity',0)
+      .order('created_at',{ascending:false});
+    if (error) { console.error('Could not load the Pancham Records catalog:', error.message); return; }
+    activeProducts = data || [];
+    activeProducts.forEach(product => product.product_images?.sort((a,b) => a.display_order - b.display_order));
+    const fresh = activeProducts.filter(p => String(p.condition_type || '').toLowerCase() === 'new');
+    const preowned = activeProducts.filter(p => String(p.condition_type || '').toLowerCase() === 'preowned');
+    const arrivals = document.getElementById('arrivalGrid');
+    const preownedGrid = document.getElementById('preownedGrid');
+    const arrivalPage = document.getElementById('arrivalPageGrid');
+    if (arrivals) arrivals.innerHTML = fresh.length ? fresh.map(productCard).join('') : '<p class="catalog-empty">No new records are listed yet.</p>';
+    if (arrivalPage) arrivalPage.innerHTML = fresh.length ? fresh.map(productCard).join('') : '<p class="catalog-empty">No new records are listed yet.</p>';
+    if (preownedGrid) preownedGrid.innerHTML = preowned.length ? preowned.map(productCard).join('') : '<p class="catalog-empty">No pre-owned records are listed yet.</p>';
+    arrivals?.classList.add('catalog-loaded'); arrivalPage?.classList.add('catalog-loaded'); preownedGrid?.classList.add('catalog-loaded');
+    const sellerSection = document.getElementById('top-sellers');
+    if (sellerSection) sellerSection.hidden = true;
+    renderTagGroups(activeProducts);
+    loadRecentlySold();
+    loadTestimonials();
+  }
+
+  async function loadRecentlySold() {
+    let section = document.getElementById('recently-sold-strip');
+    if (!section) {
+      section = document.createElement('section'); section.id = 'recently-sold-strip'; section.className = 'recently-sold-strip';
+      document.getElementById('hero')?.after(section);
+    }
+    const { data, error } = await client.rpc('get_public_recent_sales', { limit_count: 8 });
+    if (error || !data.length) { section.hidden = true; return; }
+    section.hidden = false;
+    const cards = data.map(row => `<article class="recent-sale-card"><span class="recent-open" aria-hidden="true">↗</span><strong>${esc(row.product_title)}</strong><span>${esc(row.format || 'Vinyl Record')}</span><b>${price(row.unit_price)}</b></article>`).join('');
+    section.innerHTML = `<div class="recent-sale-inner"><h2>Recently Sold</h2><div class="recent-sale-track">${cards}${cards}</div></div>`;
+    section.addEventListener('mouseenter', () => section.classList.add('paused'));
+    section.addEventListener('mouseleave', () => section.classList.remove('paused'));
+  }
+
+  async function loadTestimonials() {
+    let section = document.getElementById('customer-testimonials');
+    const features = document.querySelector('.features');
+    if (!section && features) {
+      section = document.createElement('section'); section.id = 'customer-testimonials'; section.className = 'customer-testimonials';
+      features.before(section);
+    }
+    if (!section) return;
+    const { data, error } = await client.from('testimonials').select('display_name,rating,message,created_at').eq('status','approved').order('created_at',{ascending:false}).limit(6);
+    if (error) { section.hidden = true; return; }
+    if (!data?.length) {
+      section.hidden = false;
+      section.innerHTML = '<div class="wrap"><div class="testimonial-heading"><h2>What our clients say</h2></div><p class="testimonial-empty">Customer stories will appear here after approval.</p></div>';
       return;
     }
-    const button = event.target.closest('button.add-cart[data-db-product]');
-    if (!button) return;
-    const price = Number(button.dataset.price || 0);
-    const name = button.dataset.name || 'Record';
-    const found = window.panchamCart?.find(item => item.name === name);
-    if (found) found.qty += 1;
-    else if (window.panchamCart) window.panchamCart.push({ name, price, qty: 1 });
-    if (window.panchamRenderCart) window.panchamRenderCart();
-    if (window.panchamShowToast) window.panchamShowToast(`${name} added to cart`);
-  });
-  document.addEventListener('keydown', event => {
-    if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.product-card[data-product-id]')) {
-      event.preventDefault();
-      location.assign(`/record-details.html?id=${encodeURIComponent(event.target.dataset.productId)}`);
+    section.hidden = false;
+    let start = 0;
+    const draw = () => {
+      const page = Array.from({length:Math.min(3,data.length)},(_,i)=>data[(start+i)%data.length]);
+      section.innerHTML = `<div class="wrap"><div class="testimonial-heading"><h2>What our clients say</h2><div><button type="button" data-testimonial-prev aria-label="Previous testimonials">‹</button><button type="button" data-testimonial-next aria-label="Next testimonials">›</button></div></div><div class="testimonial-grid">${page.map(row => `<article class="testimonial-card"><div class="testimonial-customer"><span>${esc(row.display_name.trim().charAt(0).toUpperCase())}</span><div><strong>${esc(row.display_name)}</strong><small>Verified customer</small></div></div><div class="testimonial-stars">${'★'.repeat(row.rating)}</div><blockquote>${esc(row.message)}</blockquote><small class="testimonial-date">${new Date(row.created_at).toLocaleDateString('en-IN')}</small></article>`).join('')}</div></div>`;
+      section.querySelector('[data-testimonial-prev]')?.addEventListener('click',()=>{start=(start-1+data.length)%data.length;draw();});
+      section.querySelector('[data-testimonial-next]')?.addEventListener('click',()=>{start=(start+1)%data.length;draw();});
+    };
+    draw();
+  }
+
+  function addTestimonialDialog() {
+    if (document.getElementById('testimonial-modal')) return;
+    document.body.insertAdjacentHTML('beforeend', `<div class="testimonial-modal-backdrop" id="testimonial-modal"><section class="testimonial-modal" role="dialog" aria-modal="true" aria-labelledby="testimonial-title"><div class="testimonial-modal-intro"><h2 id="testimonial-title">Share Your Experience</h2><p>Your feedback helps us improve our collection and services for everyone!</p><small>Once the admin approves your feedback, it will appear in testimonials.</small><h3>Your rating</h3><div class="rating-stars" role="radiogroup" aria-label="Your rating">${[1,2,3,4,5].map(n=>`<button type="button" aria-label="${n} stars" data-rating="${n}">★</button>`).join('')}</div></div><form id="testimonial-form"><button type="button" class="testimonial-modal-close" aria-label="Close">×</button><label>Your name<input name="display_name" required maxlength="80"></label><label>Your feedback<textarea name="message" required maxlength="1600" placeholder="Tell us what you think about our services and collection…"></textarea></label><p id="testimonial-message" role="status"></p><div class="testimonial-form-actions"><button type="button" data-close-testimonial>Cancel</button><button type="submit">Submit Review</button></div></form></section></div>`);
+    const modal = document.getElementById('testimonial-modal'); let rating = 0;
+    modal.querySelectorAll('[data-rating]').forEach(button => button.addEventListener('click', () => { rating = Number(button.dataset.rating); modal.querySelectorAll('[data-rating]').forEach(star => star.classList.toggle('selected', Number(star.dataset.rating) <= rating)); }));
+    modal.querySelectorAll('[data-close-testimonial],.testimonial-modal-close').forEach(button => button.addEventListener('click', () => modal.remove()));
+    modal.addEventListener('click',event=>{if(event.target===modal)modal.remove()});
+    modal.querySelector('form').addEventListener('submit',async event=>{
+      event.preventDefault();const form=new FormData(event.currentTarget);const message=document.getElementById('testimonial-message');
+      if(!rating){message.textContent='Choose a rating before submitting.';return;}
+      const {error}=await client.from('testimonials').insert({display_name:String(form.get('display_name')).trim(),rating,message:String(form.get('message')).trim(),status:'pending'});
+      if(error){message.textContent=error.message;return;}
+      message.textContent='Thank you. Your review is waiting for admin approval.';event.currentTarget.reset();
+    });
+  }
+
+  await client.auth.getSession().then(({data})=>{currentSession=data.session;});
+  // Keep the storefront open to browse; account and cart actions require sign-in.
+  document.addEventListener('click', event => {
+    const cartButton = event.target.closest('#cartButton,button.add-cart[data-db-product]');
+    if (cartButton) {
+      if (!currentSession) { event.preventDefault(); event.stopImmediatePropagation(); location.href = `customer-login.html?next=${encodeURIComponent(location.pathname + location.search + location.hash)}`; return; }
+      const addButton = event.target.closest('button.add-cart[data-db-product]');
+      if (addButton) {
+        const name=addButton.dataset.name||'Record',amount=Number(addButton.dataset.price||0),found=window.panchamCart?.find(item=>item.name===name);
+        if(found)found.qty+=1;else window.panchamCart?.push({name,price:amount,qty:1});
+        window.panchamRenderCart?.();window.panchamShowToast?.(`${name} added to cart`);
+      }
     }
-  });
+    if (event.target.closest('#accountButton')) { event.preventDefault(); event.stopImmediatePropagation(); location.href = 'customer-login.html'; return; }
+    const card = event.target.closest('.pancham-live-card');
+    if (card && !event.target.closest('button,a')) location.href = card.dataset.productUrl;
+    if (event.key === 'Enter' && event.target.matches('.pancham-live-card')) location.href = event.target.dataset.productUrl;
+    if (event.target.closest('.hero-copy a.btn,.promo-tile .promo-cta')) { event.preventDefault(); }
+  }, true);
+  document.addEventListener('keydown', event => { if(event.key==='Enter'&&event.target.matches('.pancham-live-card')) location.href=event.target.dataset.productUrl; });
+
+  document.addEventListener('click', event => { if (event.target.closest('#testimonial-fab')) addTestimonialDialog(); }, true);
+  const backTop = document.getElementById('backTop');
+  if (backTop && !document.getElementById('testimonial-fab')) {
+    const fab = document.createElement('button'); fab.id='testimonial-fab'; fab.type='button'; fab.setAttribute('aria-label','Add Testimonial'); fab.innerHTML='<span aria-hidden="true">✎</span><span class="testimonial-fab-label">Add Testimonial</span>'; backTop.before(fab);
+  }
+  document.querySelectorAll('.reviews').forEach(item=>item.remove());
+  document.getElementById('sale')?.remove();
+  await loadCatalog();
+  client.channel('pancham-public-catalog').on('postgres_changes',{event:'*',schema:'public',table:'products'},loadCatalog).subscribe();
+  client.channel('pancham-public-testimonials').on('postgres_changes',{event:'*',schema:'public',table:'testimonials'},loadTestimonials).subscribe();
 })();

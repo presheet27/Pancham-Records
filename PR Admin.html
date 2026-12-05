@@ -36,7 +36,6 @@ button { cursor: pointer; }
 .login-card { width: min(468px, 100%); background: rgba(255,255,255,.98); border-radius: 15px; padding: 0 30px 39px; box-shadow: 0 22px 55px rgba(2, 7, 27, .3); }
 .login-heading { margin: 0 -10px 50px; padding: 34px 22px 25px; color: white; background: linear-gradient(135deg, #f04a46, #ef393a); border-radius: 11px; text-align: center; font-size: 30px; font-weight: 800; box-shadow: 0 11px 19px rgba(41, 128, 129, .2); }
 .login-form { display: grid; gap: 20px; }
-.admin-login-help { margin: -4px 0 0; color: #65718a; font-size: 13px; line-height: 1.5; }
 .login-form input { width: 100%; border: 1px solid #ccd2dc; border-radius: 7px; padding: 16px; font-size: 16px; color: #3d4b66; outline: none; }
 .login-form input:focus { border-color: var(--coral); box-shadow: 0 0 0 3px rgba(240,68,66,.12); }
 .primary-button, .sign-out-button { border: 0; color: white; font-weight: 800; letter-spacing: .01em; border-radius: 7px; background: linear-gradient(135deg, #f24743, #ef383a); box-shadow: 0 5px 9px rgba(239, 56, 58, .24); }
@@ -79,7 +78,6 @@ th { color: #292a2e; font-size: 13px; font-weight: 800; }
 td { color: #52535a; font-size: 14px; }
 tbody tr:last-child td { border-bottom: 0; }
 .active-pill { display: inline-block; padding: 7px 13px; border-radius: 7px; background: #4caf58; color: white; font-size: 13px; font-weight: 800; }
-.inactive-pill { display: inline-block; padding: 7px 13px; border-radius: 7px; background: #fee2e2; color: #b42318; font-size: 13px; font-weight: 800; }
 .open-link { border: 0; background: none; color: #6f7ba9; font-weight: 800; font-size: 13px; }
 .open-link:hover { color: var(--blue-dark); }
 .table-footer { display: flex; justify-content: flex-end; align-items: center; gap: 22px; padding: 21px 9px 3px; color: #5f5a61; font-size: 15px; }
@@ -110,14 +108,14 @@ tbody tr:last-child td { border-bottom: 0; }
 .product-modal-header { display:flex; align-items:center; justify-content:space-between; padding:16px 24px; border-bottom:1px solid #e5e7ec; background:#fff; }
 .product-modal-header h2 { margin:0; color:#344764; font-size:19px; }
 .product-modal-header button { width:38px; height:38px; border:0; border-radius:50%; background:#f1f3f7; color:#52617a; font-size:25px; cursor:pointer; }
-.product-stepper { display:flex; align-items:center; justify-content:center; gap:24px; padding:14px 28px 12px; border-bottom:1px solid #e5e7ec; background:#fff; }
+.product-stepper { display:flex; align-items:center; gap:16px; padding:14px 28px 12px; border-bottom:1px solid #e5e7ec; background:#fff; }
 .product-step-indicator { min-width:110px; display:flex; flex-direction:column; align-items:center; gap:5px; border:0; background:transparent; color:#79839b; cursor:pointer; }
 .product-step-indicator span { width:26px; height:26px; display:grid; place-items:center; border:1px solid #cfd5df; border-radius:50%; background:#fff; font-size:12px; }
 .product-step-indicator small { font-size:11px; white-space:nowrap; }
 .product-step-indicator.active { color:#267de2; }
 .product-step-indicator.active span { border-color:#267de2; background:#267de2; color:#fff; }
 .product-step-indicator:disabled { cursor:default; opacity:.72; }
-.product-stepper > i { flex:0 1 220px; max-width:220px; height:1px; background:#dfe3ea; }
+.product-stepper > i { flex:1; height:1px; background:#dfe3ea; }
 .product-modal-scroll { flex:1; min-height:0; overflow:auto; padding:20px; background:var(--canvas); }
 .product-modal-scroll .product-form { padding:0; }
 .product-stage { min-width:0; }
@@ -142,8 +140,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .media-song-save { justify-self:start; background:#7d829a !important; }
 .media-entry > .pink-button { margin-top:16px; }
 .media-panel > .form-submit { margin:20px 10px 0; }
-.form-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); column-gap:22px; row-gap:22px; align-items:start; }
-.add-product-panel > .form-grid { margin-top:24px; }
+.form-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
 .product-form input:not([type=checkbox]), .product-form select, .product-form textarea { min-width:0; width:100%; border:1px solid #cfd5df; border-radius:8px; background:#fff; padding:15px; color:#52617a; font:inherit; }
 .product-form select { height:52px; }
 .product-form .span-all { grid-column:1/-1; }
@@ -157,10 +154,10 @@ tbody tr:last-child td { border-bottom: 0; }
 .floating-field { color:#7c879c; font-size:13px; }
 .floating-field input { display:block; margin-top:5px; height:44px; }
 .stock-pill { align-self:center; justify-self:start; color:white; background:#f04442; border-radius:20px; padding:7px 12px; font-size:13px; font-weight:700; }
-.switch-line { display:flex; gap:14px; align-items:center; min-height:40px; margin:16px 0 22px; color:#79839b; font-weight:700; }
+.switch-line { display:flex; gap:14px; align-items:center; color:#79839b; font-weight:700; }
 .switch-line input,.tag-options input { accent-color:#2d86e8; }
 .wide-select { width:100%; }
-.tag-layout { display:grid; grid-template-columns:minmax(220px,.7fr) 1.5fr; gap:24px; align-items:start; margin-top:22px; }
+.tag-layout { display:grid; grid-template-columns:minmax(220px,.7fr) 1.5fr; gap:24px; align-items:start; }
 .tag-options { display:flex; gap:14px 22px; flex-wrap:wrap; color:#263f63; font-weight:700; }
 .detail-section h3,.subsection-title { color:#345175; font-size:16px; }
 .detail-row { position:relative; display:grid; grid-template-columns:minmax(220px,.7fr) 1.5fr; gap:18px; border:1px solid #d7dbe2; border-radius:9px; padding:40px 18px 18px; margin:14px 0; }
@@ -169,12 +166,78 @@ tbody tr:last-child td { border-bottom: 0; }
 .pink-button { display:block; margin:16px 0 0 auto; border:0; border-radius:8px; padding:14px 24px; color:#fff; background:#ed1761; font-weight:800; }
 .file-label { display:grid; gap:12px; color:#687895; }
 .form-submit { display:flex; justify-content:flex-end; }
-#product-step-add .form-submit { margin-top:28px; }
-.media-count-control{display:flex;align-items:center;gap:12px;margin-top:22px;color:#65728a}.media-count-control input{width:110px!important;height:44px;padding:10px!important}.media-count-control input:disabled{background:#f0f2f5;color:#8a91a0;cursor:not-allowed}.media-count-hint{display:block;margin:8px 0 0;color:#6b7485;font-size:12px}.media-count-hint.error{color:#b42318}
 .sidebar { position:sticky; top:0; height:100vh; min-height:0; }
 .sidebar-nav { padding:12px 0; gap:1px; flex:1; align-content:space-evenly; }
 .nav-item { padding-top:clamp(8px,1.5vh,14px); padding-bottom:clamp(8px,1.5vh,14px); font-size:clamp(12px,1.1vw,15px); }
 .brand-block { min-height:64px; }
+.sidebar { width:var(--admin-sidebar-width, 313px); flex:0 0 var(--admin-sidebar-width, 313px); position:relative; }
+.brand-block { justify-content:center; padding:0 10px; text-align:center; }
+.brand-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sidebar-resizer { position:absolute; z-index:8; top:0; right:-4px; width:8px; height:100%; cursor:col-resize; touch-action:none; }
+.sidebar-resizer:after { content:""; position:absolute; top:0; bottom:0; left:3px; width:2px; background:transparent; }
+.sidebar-resizer:hover:after,.sidebar-resizer.dragging:after { background:#2d86e8; }
+.active-pill { background:#39a859; }
+.inactive-pill { display:inline-flex; padding:4px 8px; color:#fff; background:#dc4040; border-radius:14px; font-size:11px; font-weight:800; }
+.product-actions { white-space:nowrap; }
+.product-duplicate { margin-left:6px; border:1px solid #2d86e8; color:#2d86e8; background:#fff; }
+.user-chip a { color:inherit; text-decoration:none; }
+.user-chip a:hover { text-decoration:underline; }
+.pancham-editor-banner { display:flex; align-items:center; justify-content:space-between; padding:22px 24px; margin-bottom:20px; border-radius:12px; color:#fff; background:linear-gradient(115deg,#287de3,#3da0ea); }
+.pancham-editor-banner strong { font-size:20px; }
+.pancham-editor-banner .switch-line { margin:0; color:#fff; }
+.pancham-editor-section { margin:22px 0; padding:18px; border:1px solid #d8dfe9; border-radius:10px; background:#fff; }
+.pancham-editor-section h3 { margin:0 0 12px; color:#344764; }
+.condition-edit-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.condition-edit-grid h3 { grid-column:1/-1; }
+.editor-field-heading { display:block; margin:0 0 10px; color:#65728a; font-size:14px; }
+.tag-radio-options { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px 16px; }
+.tag-radio-options label { display:flex; align-items:center; gap:9px; color:#263f63; font-weight:700; white-space:nowrap; }
+.product-form .tag-radio-options input[type=radio] { width:20px!important; height:20px; margin:0; padding:0!important; accent-color:#267de2; }
+.cassette-type-options { display:flex; align-items:center; flex-wrap:wrap; gap:16px; }
+.cassette-type-options>span { flex-basis:100%; color:#65728a; }
+.cassette-type-options label { display:flex; align-items:center; gap:8px; color:#263f63; font-weight:700; }
+.product-form .cassette-type-options input[type=radio] { width:20px!important; height:20px; margin:0; padding:0!important; accent-color:#267de2; }
+.pancham-record { margin:14px 0; padding:14px; border:1px solid #dbe2eb; border-radius:8px; background:#fff; }
+.pancham-record>header { display:flex; align-items:center; justify-content:space-between; margin:0 0 12px; color:#334c6a; }
+.pancham-record>header span { padding:5px 10px; border-radius:18px; background:#edf3fb; font-size:12px; }
+.pancham-track { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:12px 0; padding:14px; border:1px solid #e2e7ee; border-radius:8px; }
+.pancham-track>button { justify-self:start; padding:6px 10px; border:0; border-radius:5px; color:white; background:#df1c63; cursor:pointer; }
+.product-form #pancham-save-button:disabled { opacity:.55; cursor:not-allowed; }
+.pancham-image-preview { display:grid; grid-template-columns:repeat(auto-fill,minmax(132px,1fr)); gap:12px; }
+.artist-picker-label { display:grid; gap:6px; }
+.artist-picker { display:flex; min-height:54px; align-items:center; flex-wrap:wrap; gap:6px; padding:7px 10px; border:1px solid #cfd5df; border-radius:8px; background:#fff; }
+.artist-chip-list { display:contents; }
+.artist-chip { display:inline-flex; align-items:center; gap:5px; padding:5px 9px; border-radius:18px; background:#1d1d1d; color:#fff; font-size:13px; white-space:nowrap; }
+.artist-chip button { display:grid; place-items:center; width:15px; height:15px; padding:0; border:0; border-radius:50%; background:#fff; color:#1d1d1d; font-size:13px; line-height:1; cursor:pointer; }
+.artist-picker input[data-artist-search] { flex:1 1 150px; width:auto!important; min-width:130px!important; padding:7px!important; border:0!important; outline:0; box-shadow:none; }
+.artist-picker:focus-within { border-color:#2d86e8; box-shadow:0 0 0 2px #2d86e830; }
+.pancham-image-item { display:grid; gap:7px; padding:8px; border:1px solid #d7dfe9; border-radius:8px; background:#fff; color:#43536b; font-size:12px; }
+.pancham-image-item img { width:100%; aspect-ratio:1; object-fit:contain; background:#f2f3f5; border-radius:5px; }
+.pancham-image-item div { display:flex; gap:4px; }
+.pancham-image-item button { border:1px solid #d7dfe9; border-radius:4px; padding:4px 6px; background:#fff; color:#334761; cursor:pointer; }
+.pancham-image-item button:disabled { opacity:.45; cursor:not-allowed; }
+.pancham-detail-row { position:relative; display:grid; grid-template-columns:minmax(220px,.7fr) minmax(0,1.5fr); gap:12px; margin:12px 0; padding:28px 12px 12px; border:1px solid #d8dfe9; border-radius:8px; }
+.pancham-detail-row textarea { min-height:82px; resize:vertical; }
+.pancham-detail-row [data-detail-remove] { position:absolute; top:2px; right:8px; border:0; background:transparent; color:#f04442; font-size:23px; cursor:pointer; }
+.pancham-editor-section [data-detail-add] { display:block; margin:12px 0 0 auto; border:0; background:#ed1761; }
+.admin-dashboard { display:grid; gap:18px; }
+.admin-metric-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.admin-metric-grid article,.admin-chart,.admin-queue,.admin-dashboard-bottom section { padding:20px; border-radius:14px; background:#fff; box-shadow:0 7px 22px rgba(26,48,78,.08); }
+.admin-metric-grid article { background:#3d7890; color:#fff; }
+.admin-metric-grid span,.admin-metric-grid small { display:block; opacity:.88; }
+.admin-metric-grid strong { display:block; margin:10px 0 5px; font-size:26px; }
+.admin-dashboard-columns { display:grid; grid-template-columns:minmax(0,2fr) minmax(240px,1fr); gap:16px; }
+.admin-dashboard h2 { margin:0 0 16px; font-size:18px; }
+.chart-area { min-height:190px; background:repeating-linear-gradient(0deg,#f4f7f9 0 1px,transparent 1px 44px); }
+.chart-area svg { width:100%; height:190px; fill:none; stroke:#3f7a92; stroke-width:4; }
+.chart-area .chart-second { stroke:#79c889; stroke-width:3; }
+.chart-legend { display:flex; gap:18px; color:#527084; font-size:13px; }
+.chart-legend small { margin-left:auto; color:#8794a1; }
+.admin-queue p { padding:12px 0; border-bottom:1px solid #e8edf1; }
+.admin-queue p span { display:block; margin-top:5px; color:#728091; font-size:13px; }
+.admin-dashboard-bottom { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.admin-dashboard-bottom p { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #edf0f4; }
+.admin-dashboard-bottom .section-action { margin-right:8px; }
 .sign-out-button { min-height:43px; margin-left:12px; margin-right:12px; font-size:12px; }
 .compact-action,.pink-button { padding:10px 17px; font-size:12px; }
 .search-select,.language-select { position:relative; }
@@ -241,11 +304,13 @@ th { position:relative; }
 .compact-action:disabled { opacity:.45; cursor:not-allowed; box-shadow:none; }
 .success-toast { position:fixed; z-index:2000; right:24px; top:24px; max-width:min(520px,calc(100vw - 32px)); padding:16px 22px; border-radius:8px; background:#e3f4ec; color:#176b49; box-shadow:0 8px 28px #0002; animation:toast-in .2s ease-out; }
 @keyframes toast-in { from { opacity:0; transform:translateY(-8px) } to { opacity:1; transform:translateY(0) } }
-@media(max-width:800px) { .form-grid { grid-template-columns:1fr; } .product-form .span-all { grid-column:auto; } .condition-detail-row { grid-template-columns:1fr; } .tag-layout,.detail-row { grid-template-columns:1fr; } }
+@media(max-width:800px) { .form-grid { grid-template-columns:1fr; } .product-form .span-all { grid-column:auto; } .condition-detail-row,.pancham-detail-row { grid-template-columns:1fr; } .tag-layout,.detail-row { grid-template-columns:1fr; } .tag-radio-options { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:500px) { .tag-radio-options { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:700px) { .product-modal-backdrop { padding:0; } .product-modal-window { width:100vw; max-height:100vh; height:100vh; border-radius:0; } .product-modal-header { padding:12px 16px; } .product-stepper { gap:8px; padding:12px 14px; } .product-step-indicator { min-width:82px; } .product-modal-scroll { padding:12px; } .media-panel { padding:0 10px 18px; } .media-groups,.media-count-summary { margin-left:0; margin-right:0; } .media-entry { padding:0 10px 14px; } .media-entry-banner { margin-left:-10px; margin-right:-10px; } .media-song-card { padding:14px; } }
+@media(max-width:600px) { .pancham-track { grid-template-columns:1fr; } }
 
 @media (max-width: 900px) {
-  .sidebar { width: 255px; }
+  .sidebar { width:var(--admin-sidebar-width, 255px); flex-basis:var(--admin-sidebar-width, 255px); }
   .brand-block { padding: 0 20px; }
   .nav-item { padding-left: 20px; }
   .topbar { padding-left: 30px; padding-right: 30px; }
@@ -258,7 +323,7 @@ th { position:relative; }
   .topbar { padding: 24px 20px 0; }
   .page-content { padding: 0 20px 35px; }
   .page-title-row { margin-bottom: 31px; }
-  .user-chip { display: none; }
+  .user-chip { display:flex; font-size:10px; }
   .panel { padding: 0 10px 15px; }
   .panel-header { min-height: auto; padding: 17px 15px; align-items: stretch; flex-direction: column; }
   .search-input { width: 100%; }
@@ -287,8 +352,6 @@ th { position:relative; }
   .panel-header { align-items: flex-start; }
   .section-action { white-space: normal; }
 }
-  .brand-block .record-mark { display:block; width:38px; height:38px; flex:none; padding:5px; border-radius:50%; background:#f4f0e8; object-fit:contain; box-shadow:0 1px 3px #0005; }
-  .brand-block .record-mark::after { display:none; }
 </style>
   </head>
   <body>
@@ -297,11 +360,11 @@ th { position:relative; }
         <div class="login-card">
           <div class="login-heading">Pancham Records</div>
           <form id="login-form" class="login-form">
-            <label class="sr-only" for="email">Admin Name</label>
-            <input id="email" type="text" placeholder="Admin Name" autocomplete="name" />
+            <label class="sr-only" for="admin-name">Admin Name</label>
+            <input id="admin-name" type="text" placeholder="Admin Name" autocomplete="username" required />
             <label class="sr-only" for="password">Password</label>
-            <input id="password" type="password" placeholder="Password" autocomplete="current-password" />
-            <button class="primary-button" type="submit">OPEN ADMIN</button><p class="admin-login-help">The dashboard opens in preview. Supabase still requires an approved admin account to save product changes.</p>
+            <input id="password" type="password" placeholder="Password" autocomplete="current-password" required />
+            <button class="primary-button" type="submit">SIGN IN</button>
           </form>
         </div>
       </section>
@@ -309,7 +372,7 @@ th { position:relative; }
       <section id="dashboard-view" class="dashboard-view hidden" aria-label="Admin dashboard">
         <aside class="sidebar">
           <div class="brand-block">
-            <img class="record-mark" src="/assets/pancham-records-mark.png" alt="">
+            <div class="record-mark" aria-hidden="true"><span></span></div>
             <div class="brand-name">Pancham Records</div>
           </div>
           <nav id="sidebar-nav" class="sidebar-nav" aria-label="Dashboard sections"></nav>
@@ -320,7 +383,7 @@ th { position:relative; }
           <header class="topbar">
             <button id="mobile-menu" class="mobile-menu" type="button" aria-label="Open navigation">☰</button>
             <div class="breadcrumbs"><span class="home-icon">⌂</span><span>/</span><span id="breadcrumb-label">Products</span></div>
-            <div class="user-chip"><span class="status-dot"></span> Admin</div>
+            <div class="user-chip"><span class="status-dot"></span><a href="https://mail.google.com/mail/?view=cm&amp;to=admin@panchamrecords.com" target="_blank" rel="noopener">admin@panchamrecords.com</a></div>
           </header>
           <div class="page-content">
             <div class="page-title-row">
@@ -354,9 +417,13 @@ const datasets = {
   offers: { title:"Offers & Sales Management", action:"ADD OFFER", columns:["ID","Sale Name","Discount %","Min Amount","Status","Start Date","End Date"], rows:[["2","The Independence Day Sale","10%","₹5000","Inactive","16/8/2026, 12:08 AM","16/8/2026, 10:00 PM"]] }
 };
 datasets.artists = { title:"Artists", action:"ADD ARTIST", columns:["ID","Name","Action"], rows:[["1","Rahul Dev Burman"],["2","Asha Bhosale"],["3","Kishore Kumar"],["4","Amit Kumar"],["5","Sadhana Sargam"]] };
+// Admin lists load real rows from Supabase. Keep static demo records out of the workspace.
+products.splice(0);
+Object.values(datasets).forEach(section => { section.rows = []; });
+datasets.artists.rows = [];
 
 const sections = [
-  ["recent", "Recently Sold", "▣"], ["products", "Products", "▦"], ["orders", "Orders", "▤"],
+  ["dashboard", "Dashboard", "⌂"], ["recent", "Recently Sold", "▣"], ["products", "Products", "▦"], ["orders", "Orders", "▤"],
   ["users", "Users", "▥"], ["artists", "Artists", "▤"], ["store-sale", "Store Sale", "▥"], ["series", "Series", "▥"],
   ["banners", "Banners", "▣"], ["testimonials", "Testimonials", "◩"], ["offers", "Offers", "◆"]
 ];
@@ -373,9 +440,14 @@ function renderNav(active = "products") {
   nav.querySelectorAll(".nav-item").forEach(button => button.addEventListener("click", () => selectSection(button.dataset.section)));
 }
 
+function renderDashboard() {
+  document.querySelector(".page-title-row").classList.add("hidden");
+  contentRoot.innerHTML = `<section class="admin-dashboard"><div class="admin-metric-grid"><article><span>Products listed</span><strong>2,874</strong><small>+23% this month</small></article><article><span>Total orders</span><strong>1,246</strong><small>+12% this month</small></article><article><span>Avg. fulfilment time</span><strong>2.8 days</strong><small>−8% this month</small></article></div><div class="admin-dashboard-columns"><section class="admin-chart"><h2>Activity</h2><div class="chart-area"><svg viewBox="0 0 720 220" role="img" aria-label="Illustrative monthly activity chart"><path d="M5 155 C80 70 110 190 185 125 S295 45 355 145 455 182 520 90 620 170 715 55"/><path class="chart-second" d="M5 175 C65 125 110 145 185 165 S270 90 355 115 440 205 520 155 630 78 715 118"/></svg></div><div class="chart-legend"><span>Products</span><span>Orders</span><small>Illustrative dashboard figures</small></div></section><aside class="admin-queue"><h2>Admin activity</h2><p><b>Product catalogue</b><span>Manage listings, stock and visibility</span></p><p><b>Recently sold</b><span>View completed customer orders</span></p><p><b>Artists and series</b><span>Independent catalogue reference data</span></p></aside></div><div class="admin-dashboard-bottom"><section><h2>Popular categories</h2><p>Vinyl Records <b>52%</b></p><p>Cassettes <b>31%</b></p><p>CDs <b>17%</b></p></section><section><h2>Quick links</h2><button class="section-action" type="button" onclick="selectSection('products')">Products</button><button class="section-action" type="button" onclick="selectSection('orders')">Orders</button><button class="section-action" type="button" onclick="selectSection('series')">Series</button></section></div></section>`;
+}
+
 function renderProducts(query = "") {
   const filtered = query.trim().length<3&&query.trim()!==""?[]:products.filter(product => product.name.toLowerCase().includes(query.toLowerCase()));
-  const rows = filtered.length ? filtered.map(product => `<tr><td>${product.id}</td><td><span class="${product.status === "ACTIVE" ? "active-pill" : "inactive-pill"}">${product.status === "ACTIVE" ? "ACTIVE" : "INACTIVE"}</span></td><td>${product.name}</td><td>${product.type}</td><td>${product.category}</td><td>${product.price.replace("₹","")}</td><td>${product.mrp.replace("₹","")}</td><td>${product.available}</td><td>${product.sold}</td><td class="product-actions"><button class="product-open" type="button" data-product="${product.id}">OPEN</button><button class="product-duplicate" type="button" data-product="${product.id}">DUPLICATE</button></td></tr>`).join("") : `<tr><td colspan="10">No products found.</td></tr>`;
+  const rows = filtered.length ? filtered.map(product => `<tr><td>${product.id}</td><td><span class="active-pill">${product.status}</span></td><td>${product.name}</td><td>${product.type}</td><td>${product.category}</td><td>${product.price.replace("₹","")}</td><td>${product.mrp.replace("₹","")}</td><td>${product.available}</td><td>${product.sold}</td><td class="product-actions"><button class="product-open" type="button" data-product="${product.id}">OPEN</button><button class="product-duplicate" type="button" data-product="${product.id}">DUPLICATE</button></td></tr>`).join("") : `<tr><td colspan="10">No products found.</td></tr>`;
   contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>Products</h2><div class="header-actions"><input id="product-search" class="search-input" type="search" placeholder="Search by Title..." value="${query}" /><button id="add-product" class="section-action" type="button">ADD PRODUCT</button></div></div><div class="table-wrap"><table><thead><tr>${["Product ID","Status","Name","Product Type","Category","Selling Price","MRP","Available","Sold","Action"].map(h=>`<th>${h}<button class="column-menu-trigger" type="button" aria-label="${h} column options">⋮</button></th>`).join("")}</tr></thead><tbody>${rows}</tbody></table><div class="product-column-menu hidden"><button>↑ &nbsp; Sort by ASC</button><button>Unsort</button><button>▽ &nbsp; Filter</button><button>◉ &nbsp; Hide column</button><button>▥ &nbsp; Manage columns</button></div><div class="table-footer"><span>Rows per page: &nbsp; <strong>100</strong></span><span>1–${filtered.length} of 1580</span><button class="pager-button" type="button" disabled>‹</button><button class="pager-button next" type="button" disabled>›</button></div></div></section>`;
   document.querySelector("#product-search").addEventListener("input", event => renderProducts(event.target.value));
   document.querySelector("#add-product").addEventListener("click", openAddProductModal);
@@ -392,37 +464,22 @@ function renderEmpty(label) {
 
 function renderAddProduct() {
   document.body.insertAdjacentHTML("beforeend", `<div id="product-modal-backdrop" class="product-modal-backdrop"><section class="product-modal-window" role="dialog" aria-modal="true" aria-labelledby="product-modal-title"><header class="product-modal-header"><h2 id="product-modal-title">Add Product</h2><button id="close-product-modal" type="button" aria-label="Close Add Product">×</button></header><nav class="product-stepper" aria-label="Product creation steps"><button type="button" class="product-step-indicator active" data-step-target="add"><span>1</span><small>Add Product</small></button><i></i><button type="button" class="product-step-indicator" data-step-target="media" disabled><span>2</span><small>Media</small></button></nav><div class="product-modal-scroll"><form id="product-form" class="product-form"><div id="product-step-add" class="product-stage"><section class="panel add-product-panel"><div class="panel-header"><h2>Create Product</h2></div>
-    <div class="form-grid"><select id="condition-type" aria-label="Condition Type" required><option value="">Condition Type</option><option>New</option><option>Preowned</option></select><select id="product-type" aria-label="Product Type" required><option value="">Product Type</option><option>Vinyl Record</option><option>Cassette</option><option>Liquid</option><option>CD</option></select><select aria-label="Category" required><option value="">Category</option><option>Movie Sound Track</option><option>Complilation</option><option>Album</option><option>Other</option></select><select aria-label="Status" required><option value="">Status</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
+    <div class="form-grid"><select id="condition-type" aria-label="Condition Type" required><option value="">Condition Type</option><option>New</option><option>Preowned</option></select><select aria-label="Product Type" required><option value="">Product Type</option><option>Vinyl Record</option><option>Cassette</option><option>Liquid</option><option>CD</option></select><select aria-label="Category" required><option value="">Category</option><option>Movie Sound Track</option><option>Complilation</option><option>Album</option><option>Other</option></select>
     <div id="condition-details" class="condition-details span-all" hidden><h3>Condition Details</h3><div class="condition-detail-row"><label class="condition-label" for="condition-cover">Condition of Cover</label><input id="condition-cover" class="condition-field" aria-label="Condition of Cover details"></div><div class="condition-detail-row"><label class="condition-label" for="condition-record">Condition of Record</label><input id="condition-record" class="condition-field" aria-label="Condition of Record details"></div></div>
-    <input class="span-all" placeholder="Title" required><textarea class="span-all description" placeholder="Description" required></textarea><div id="product-type-fields" class="span-all" hidden></div>
+    <input class="span-all" placeholder="Title" required><textarea class="span-all description" placeholder="Description" required></textarea>
     <input placeholder="Label" required><input placeholder="Year" required><select id="series-select" required><option value="">Series ID</option>${datasets.series.rows.map(r=>`<option value="${r[1]}">${r[1]}</option>`).join("")}</select><input placeholder="Catalogue Number" required><label class="floating-field">Max Quantity<input type="number" value="0" required></label><label class="floating-field">MRP<input aria-label="MRP" type="number" value="0"></label><label class="floating-field">Selling Price<input aria-label="Selling Price" type="number" value="0" required></label><label class="floating-field">Quantity Available<input id="quantity-available" type="number" value="0" required></label><span id="stock-state" class="stock-pill">Out of Stock</span></div>
     <label class="switch-line"><input class="toggle-input" type="checkbox"><span class="toggle-ui"></span><span>Free Courier Charge</span></label>
     ${["Artists","lyricists","Music Directors"].map((role,i)=>`<div class="search-select" data-role="${role}"><input class="wide-select person-search" placeholder="Select ${role}" autocomplete="off"><div class="select-menu hidden"></div><div class="selected-chips"></div></div>`).join("")}
     <input class="wide-select" placeholder="Country" required><div class="tag-layout"><div class="language-select"><input id="language-search" placeholder="Language" autocomplete="off" required><div id="language-menu" class="select-menu hidden">${["Hindi","English","Marathi","Urdu","Punjabi","Bengali","Tamil","Telugu","Malayalam","Others"].map(x=>`<button type="button" data-language="${x}">${x}</button>`).join("")}</div></div><div class="tag-options">${["Exclusive","Prebooking","Bestseller","Premium","Rare","Coming Soon","Latest Releases","On Discount","Combo"].map(t=>`<label><input type="radio" name="product-tag" value="${t}"> ${t}</label>`).join("")}</div></div>
     <section class="detail-section"><h3>Details</h3><div id="detail-list"><div class="detail-row"><button type="button" class="remove-detail" aria-label="Remove detail">×</button><input placeholder="Key"><textarea placeholder="Description"></textarea></div></div><button id="add-detail" type="button" class="pink-button">ADD DETAIL</button></section>
-    <label class="file-label">Product Images<input id="product-images" type="file" accept="image/*" multiple><span class="image-help">Choose up to 10 images. Use the arrows to set upload order; image 1 is the cover.</span><div id="image-preview-list" class="image-preview-list"></div></label>
+    <label class="file-label">Product Images<input id="product-images" type="file" accept="image/*" multiple><span class="image-help">Choose up to 10 images. Reorder them with the arrows.</span><div id="image-preview-list" class="image-preview-list"></div></label>
     <h3 class="subsection-title">Cassetes</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Action</th></tr></thead><tbody></tbody></table><div class="table-footer">Rows per page: &nbsp; <strong>100</strong><span>0–0 of 0</span></div></div>
-    <h3 class="subsection-title">Product Catalogue</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Series ID</th><th>Catalogue ID</th><th>Status</th><th>Invoice ID</th></tr></thead><tbody></tbody></table><div class="table-footer">Rows per page: &nbsp; <strong>100</strong><span>0–0 of 0</span></div></div><label class="media-count-control" for="media-count-input">Number of vinyl records (discs)<input id="media-count-input" type="number" min="0" max="50" value="0" disabled required></label><small id="media-count-hint" class="media-count-hint" role="status">Complete required product fields and add at least one image to enable this count.</small>
-    <div class="form-submit"><button id="continue-to-media" class="section-action solid compact-action" type="button">CONTINUE TO MEDIA</button></div>
+    <h3 class="subsection-title">Product Catalogue</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Series ID</th><th>Catalogue ID</th><th>Status</th><th>Invoice ID</th></tr></thead><tbody></tbody></table><div class="table-footer">Rows per page: &nbsp; <strong>100</strong><span>0–0 of 0</span></div></div>
+    <div class="form-submit"><button id="continue-to-media" class="section-action solid compact-action" type="button" disabled>CREATE PRODUCT</button></div>
   </section></div><section id="product-step-media" class="product-stage hidden"><section class="panel media-panel"><div class="panel-header"><h2>Media</h2><button id="media-update" class="section-action" type="button">UPDATE</button></div><div id="media-count-summary" class="media-count-summary"></div><div id="media-groups" class="media-groups"></div><div class="form-submit"><button class="section-action solid compact-action" type="submit" disabled>CREATE</button></div></section></section></form></div></section></div>`);
   const form=document.querySelector("#product-form");
-  if(!document.querySelector("#pancham-type-fields-style"))document.head.insertAdjacentHTML("beforeend",`<style id="pancham-type-fields-style">.type-specific-panel{grid-column:1/-1;border:1px solid #d9e0eb;border-radius:10px;padding:18px 20px;margin:4px 0 8px;background:#fff}.type-specific-panel h3{margin:0 0 15px;color:#31577f}.type-specific-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.type-specific-grid label,.cassette-options legend{display:grid;gap:8px;color:#6d7f99;font-size:14px}.type-specific-grid input,.type-specific-grid select{width:100%;min-width:0}.cassette-options{display:flex;align-items:center;gap:26px;border:0;padding:0;margin:0}.cassette-options legend{display:block;margin:0 20px 0 0}.cassette-options label{display:flex;align-items:center;gap:9px;color:#31577f;font-weight:600}.cassette-options input{accent-color:#2785e9}@media(max-width:700px){.type-specific-grid{grid-template-columns:1fr}}</style>`);
-  const showAddProductMessage=(target,message,isError=false)=>{let note=target.querySelector("#supabase-product-save-status");if(!note){note=document.createElement("p");note.id="supabase-product-save-status";note.setAttribute("role","status");note.style.cssText="margin:16px 0;padding:12px 14px;border-radius:7px;background:#fff5dc;font-size:13px;line-height:1.45";const buttons=target.querySelector(".form-submit");(buttons||target).before(note);}note.textContent=message;note.style.color=isError?"#b42318":"#24693a";note.hidden=!message;};
   const conditionType=document.querySelector("#condition-type");
   const conditionFields=[document.querySelector("#condition-cover"),document.querySelector("#condition-record")];
-  const productTypeSelect=document.querySelector("#product-type"),typeFieldsHost=document.querySelector("#product-type-fields");
-  const renderProductTypeFields=()=>{
-    const type=productTypeSelect.value;
-    const groups={
-      "Vinyl Record":`<section class="type-specific-panel"><h3>Vinyl Record Type</h3><div class="type-specific-grid"><label>Category<select data-product-detail-key="Vinyl Category"><option value="">Choose category</option><option>LP</option><option>EP</option><option>Single</option><option>7 inch</option><option>10 inch</option><option>12 inch</option><option>Shellac</option></select></label><label>RPM<select data-product-detail-key="RPM"><option value="">Choose RPM</option><option>33⅓ RPM</option><option>45 RPM</option><option>78 RPM</option></select></label><label>Color<input data-product-detail-key="Color" value="Black" placeholder="Black"></label></div></section>`,
-      "Cassette":`<section class="type-specific-panel"><fieldset class="cassette-options"><legend>Cassette Type</legend>${["Normal","Chrome","Metal"].map((item,index)=>`<label><input type="radio" name="cassette-type" data-product-detail-key="Cassette Type" value="${item}" ${index===0?"checked":""}>${item}</label>`).join("")}</fieldset></section>`,
-      "CD":`<section class="type-specific-panel"><h3>CD Type</h3><div class="type-specific-grid"><label>Category<select data-product-detail-key="CD Category"><option value="">Choose category</option><option>Audio CD</option><option>CD-R</option><option>VCD</option><option>MP3 CD</option><option>Other</option></select></label><label>Disc Count<input data-product-detail-key="CD Disc Count" type="number" min="1" value="1"></label><label>Edition<input data-product-detail-key="CD Edition" placeholder="Edition"></label></div></section>`
-    };
-    typeFieldsHost.innerHTML=groups[type]||"";
-    typeFieldsHost.hidden=!typeFieldsHost.innerHTML;
-  };
-  productTypeSelect.addEventListener("change",renderProductTypeFields);
-  renderProductTypeFields();
   const mediaStepButton=document.querySelector('[data-step-target="media"]');
   const mediaGroups=document.querySelector("#media-groups");
   let mediaCount=0;
@@ -432,7 +489,7 @@ function renderAddProduct() {
     document.querySelector("#product-step-media").classList.toggle("hidden",!showMedia);
     document.querySelectorAll(".product-step-indicator").forEach(button=>button.classList.toggle("active",button.dataset.stepTarget===step));
   };
-  const songMarkup=(mediaIndex,songIndex)=>`<article class="media-song-card" data-song-index="${songIndex}"><header><h3>Song ${songIndex+1}</h3><button type="button" class="pink-button remove-media-song">REMOVE</button></header><input class="wide-select" placeholder="Title"><select class="wide-select"><option value="">Singers</option>${datasets.artists.rows.map(row=>`<option>${row[1]}</option>`).join("")}</select><select class="wide-select"><option value="">Lyricists</option>${datasets.artists.rows.map(row=>`<option>${row[1]}</option>`).join("")}</select><select class="wide-select"><option value="">Music Directors</option>${datasets.artists.rows.map(row=>`<option>${row[1]}</option>`).join("")}</select><label class="floating-field">Select Side<select class="wide-select">${Array.from({length:Math.max(2,mediaCount*2)},(_,i)=>`<option>${String.fromCharCode(65+i)}</option>`).join("")}</select></label><button type="button" class="section-action solid media-song-save">ADD/UPDATE</button></article>`;
+  const songMarkup=(mediaIndex,songIndex)=>`<article class="media-song-card" data-song-index="${songIndex}"><header><h3>Song ${songIndex+1}</h3><button type="button" class="pink-button remove-media-song">REMOVE</button></header><input class="wide-select" placeholder="Title"><select class="wide-select"><option value="">Singers</option>${datasets.artists.rows.map(row=>`<option>${row[1]}</option>`).join("")}</select><select class="wide-select"><option value="">Lyricists</option>${datasets.artists.rows.map(row=>`<option>${row[1]}</option>`).join("")}</select><select class="wide-select"><option value="">Music Directors</option>${datasets.artists.rows.map(row=>`<option>${row[1]}</option>`).join("")}</select><label class="floating-field">Select Side<select class="wide-select"><option>A</option><option>B</option><option>C</option><option>D</option></select></label><button type="button" class="section-action solid media-song-save">ADD/UPDATE</button></article>`;
   const buildMediaSections=count=>{
     mediaCount=count;
     document.querySelector("#media-count-summary").innerHTML=`<div class="media-count-banner"><span>Media Count</span><strong>${count}</strong></div>`;
@@ -440,15 +497,14 @@ function renderAddProduct() {
     mediaStepButton.disabled=false;
     setProductStep("media");
   };
-  const mediaCountInput=document.querySelector("#media-count-input"),mediaCountHint=document.querySelector("#media-count-hint");
-  const getProductRequirements=()=>{const required=[...form.querySelectorAll("[required]")].filter(field=>field!==mediaCountInput&&!field.disabled);const fieldsValid=required.every(field=>field.checkValidity());return {fieldsValid,imagesValid:selectedImages.length>0,valid:fieldsValid&&selectedImages.length>0};};
   document.querySelector("#continue-to-media").addEventListener("click",()=>{
-    updateCreateEnabled();const requirements=getProductRequirements();
-    if(!requirements.fieldsValid){form.reportValidity();showAddProductMessage(form,"Please complete all required product fields before continuing.",true);return;}
-    if(!requirements.imagesValid){showAddProductMessage(form,"Add at least one product image before continuing.",true);imageInput.focus();return;}
-    const count=Number(mediaCountInput.value);
-    if(!Number.isInteger(count)||count<1||count>50){showAddProductMessage(form,"Enter at least 1 vinyl record (up to 50) before continuing.",true);mediaCountInput.focus();return;}
-    mediaCount=count;showAddProductMessage(form,"");buildMediaSections(count);updateCreateEnabled();
+    updateCreateEnabled();
+    if(!form.checkValidity()) { form.reportValidity(); return; }
+    const mediaAnswer=window.prompt("Enter Media Count");
+    if(mediaAnswer===null)return;
+    const count=Number(mediaAnswer.trim());
+    if(!Number.isInteger(count)||count<1||count>50){window.alert("Enter a whole number from 1 to 50.");return;}
+    buildMediaSections(count);
   });
   document.querySelectorAll(".product-step-indicator").forEach(button=>button.addEventListener("click",()=>{if(button.dataset.stepTarget==="media"&&mediaCount===0)return;setProductStep(button.dataset.stepTarget);}));
   document.querySelector("#close-product-modal").addEventListener("click",()=>{
@@ -479,22 +535,16 @@ function renderAddProduct() {
   });
   const langInput=document.querySelector("#language-search"), langMenu=document.querySelector("#language-menu"); langInput.addEventListener("focus",()=>langMenu.classList.remove("hidden")); langInput.addEventListener("input",()=>{const q=langInput.value.toLowerCase();langMenu.querySelectorAll("button").forEach(b=>b.hidden=!b.dataset.language.toLowerCase().includes(q));langMenu.classList.remove("hidden");});langMenu.addEventListener("click",e=>{if(e.target.dataset.language){langInput.value=e.target.dataset.language;langMenu.classList.add("hidden");}});
   let selectedImages=[]; const imageInput=document.querySelector("#product-images"), preview=document.querySelector("#image-preview-list");
-  const drawImages=()=>{window.panchamSelectedProductImages=selectedImages;preview.innerHTML=selectedImages.map((file,i)=>`<div class="image-preview-card"><img src="${URL.createObjectURL(file)}" alt="Selected product image ${i+1}"><div class="image-controls"><button type="button" data-move="-1" data-index="${i}" aria-label="Move image earlier" ${i===0?"disabled":""}>‹</button><span>${i+1}</span><button type="button" data-move="1" data-index="${i}" aria-label="Move image later" ${i===selectedImages.length-1?"disabled":""}>›</button><button type="button" class="remove-image" data-remove="${i}" aria-label="Remove image" title="Delete image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v5m4-5v5"/></svg></button></div></div>`).join("");updateCreateEnabled();};
-  imageInput.addEventListener("change",()=>{const files=[...imageInput.files],isImage=file=>file.type.startsWith("image/")||/\.(png|jpe?g|gif|webp|avif|bmp|tif?f)$/i.test(file.name),incoming=files.filter(isImage),rejected=files.length-incoming.length,room=Math.max(0,10-selectedImages.length);if(rejected)showAddProductMessage(form,"Some selected files were skipped because they are not supported image files.",true);else if(incoming.length>room)showAddProductMessage(form,`Only ${room} more image${room===1?" is":"s are"} allowed. The first 10 images are kept in their selected order.`,true);else showAddProductMessage(form,"");selectedImages=[...selectedImages,...incoming].slice(0,10);imageInput.value="";drawImages();});
-  preview.addEventListener("click",e=>{const control=e.target.closest("button");if(!control)return;if(control.dataset.remove!==undefined){selectedImages.splice(Number(control.dataset.remove),1);drawImages();return;}const idx=Number(control.dataset.index),move=Number(control.dataset.move);if(control.dataset.move&&selectedImages[idx+move]){[selectedImages[idx],selectedImages[idx+move]]=[selectedImages[idx+move],selectedImages[idx]];drawImages();}});
+  const drawImages=()=>{preview.innerHTML=selectedImages.map((file,i)=>`<div class="image-preview-card"><img src="${URL.createObjectURL(file)}" alt="Selected product image ${i+1}"><div class="image-controls"><button type="button" data-move="-1" data-index="${i}" aria-label="Move image left" ${i===0?"disabled":""}>‹</button><span>${i+1}</span><button type="button" data-move="1" data-index="${i}" aria-label="Move image right" ${i===selectedImages.length-1?"disabled":""}>›</button><button type="button" class="remove-image" data-remove="${i}" aria-label="Remove image" title="Delete image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v5m4-5v5"/></svg></button></div></div>`).join("");updateCreateEnabled();};
+  imageInput.addEventListener("change",()=>{const incoming=[...imageInput.files].filter(f=>f.type.startsWith("image/"));selectedImages=[...selectedImages,...incoming].slice(0,10);imageInput.value="";drawImages();});
+  preview.addEventListener("click",e=>{const control=e.target.closest("button");if(!control)return;const rm=control.dataset.remove;if(rm!==undefined){selectedImages.splice(Number(rm),1);drawImages();return;}const idx=Number(control.dataset.index),move=Number(control.dataset.move);if(control.dataset.move&&selectedImages[idx+move]){[selectedImages[idx],selectedImages[idx+move]]=[selectedImages[idx+move],selectedImages[idx]];drawImages();}});
   document.querySelector("#quantity-available").addEventListener("input",e=>{const qty=Number(e.target.value);const stock=document.querySelector("#stock-state");stock.textContent=qty<=0?"Out of Stock":qty<5?"Low Stock":"In Stock";stock.classList.toggle("in-stock",qty>=5);stock.classList.toggle("low-stock",qty>0&&qty<5);});
   function updateCreateEnabled(){
-    const requirements=getProductRequirements();mediaCountInput.disabled=!requirements.valid;
-    if(!requirements.valid)mediaCountInput.value="0";
-    const count=Number(mediaCountInput.value),countValid=Number.isInteger(count)&&count>=1&&count<=50;
-    document.querySelector("#continue-to-media").disabled=!(requirements.valid&&countValid);
-    const createButton=document.querySelector("#product-step-media .form-submit button[type=submit]");
-    if(createButton)createButton.disabled=!(requirements.valid&&countValid&&mediaCount>0);
-    mediaCountHint.classList.toggle("error",requirements.valid&&!countValid);
-    mediaCountHint.textContent=!requirements.fieldsValid?"Complete all required product fields to unlock the vinyl record count.":!requirements.imagesValid?"Add at least one image to unlock the vinyl record count.":!countValid?"Enter 1 or more vinyl records to continue.":"Enter the number of vinyl discs included with this product. The first image is the cover.";
+    const peopleValid=[...form.querySelectorAll(".search-select")].every(box=>{const input=box.querySelector(".person-search"),hasSelection=box.querySelector(".selected-chips").children.length>0;input.setCustomValidity(hasSelection?"":"Select at least one name.");return hasSelection;});
+    const valid=form.checkValidity()&&selectedImages.length>0&&peopleValid;
+    form.querySelectorAll(".form-submit button").forEach(button=>button.disabled=!valid);
   }
-  mediaCountInput.addEventListener("input",updateCreateEnabled);form.addEventListener("input",updateCreateEnabled);form.addEventListener("change",updateCreateEnabled);
-  updateCreateEnabled();
+  form.addEventListener("input",updateCreateEnabled);form.addEventListener("change",updateCreateEnabled);
   form.addEventListener("submit", e => {
     e.preventDefault();
     updateCreateEnabled();
@@ -513,7 +563,7 @@ function renderAddProduct() {
         side:song.querySelectorAll("select")[3].value
       }))
     }));
-    products.push({id,status:form.querySelector('[aria-label="Status"]').value.toUpperCase(),name:title,type:form.querySelector('[aria-label="Product Type"]').value,category:form.querySelector('[aria-label="Category"]').value,condition:conditionType.value,conditionOfCover:conditionFields[0].value,conditionOfRecord:conditionFields[1].value,mediaCount,media,price:`₹${form.querySelector('[aria-label="Selling Price"]').value}`,mrp:`₹${form.querySelector('[aria-label="MRP"]').value||0}`,available:Number(document.querySelector("#quantity-available").value),sold:0});
+    products.push({id,status:"ACTIVE",name:title,type:form.querySelector('[aria-label="Product Type"]').value,category:form.querySelector('[aria-label="Category"]').value,condition:conditionType.value,conditionOfCover:conditionFields[0].value,conditionOfRecord:conditionFields[1].value,mediaCount,media,price:`₹${form.querySelector('[aria-label="Selling Price"]').value}`,mrp:`₹${form.querySelector('[aria-label="MRP"]').value||0}`,available:Number(document.querySelector("#quantity-available").value),sold:0});
     if(series){const catalogBody=form.querySelectorAll(".table-wrap tbody")[1];catalogBody.innerHTML=`<tr><td>${id}</td><td>${series}</td><td>${cat}</td><td>unsold</td><td>N/A</td></tr>`;}
     const toast=document.createElement("div");toast.className="success-toast";toast.textContent=`${title} added with Product ID ${id}.${series?" Product catalogue created.":""}`;document.body.append(toast);setTimeout(()=>toast.remove(),7000);window.panchamUnsaved=false;
   });
@@ -526,6 +576,9 @@ function renderAddProduct() {
 
 function renderDataset(key) {
   const data = datasets[key];
+  if (window.renderAdminLookup && (key === "artists" || key === "series")) { window.renderAdminLookup(key); return; }
+  if (key === "users" && window.renderAdminUsers) { window.renderAdminUsers(); return; }
+  if (key === "testimonials" && window.renderAdminTestimonials) { window.renderAdminTestimonials(); return; }
   const cols = data.columns.map((c,i) => `<th class="${['artists','series'].includes(key)?'artist-sort':''}" data-col="${i}">${c}${['artists','series'].includes(key)&&i<data.columns.length-1?'<button class="column-menu-trigger" type="button">⋮</button>':''}</th>`).join("");
   const rows = data.rows.map(row => `<tr>${row.map(cell => `<td>${(cell === "ACTIVE" || cell === "ORDERED" || cell === "SHIPPED" || cell === "STORE SALES" || cell === "APPROVED" || cell === "PENDING" || cell === "REJECTED") ? `<span class="active-pill">${cell}</span>` : cell}</td>`).join("")}${key === "artists" ? `<td><button class="row-danger" type="button">DELETE</button></td>` : key === "banners" ? `<td><button class="row-primary" type="button">UPDATE</button><button class="row-danger" type="button">DELETE</button></td>` : key === "testimonials" ? `<td><button class="row-primary">VIEW</button><button class="row-danger">REJECT</button><button class="row-success">APPROVE</button></td>` : key === "offers" ? `<td><button class="row-primary">EDIT</button><button class="row-danger">DELETE</button></td>` : `<td><button class="open-link" type="button">OPEN</button></td>`}</tr>`).join("");
   contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>${data.title}</h2>${data.action ? `<button id="artist-add" class="section-action" type="button">${data.action}</button>` : key === "users" ? `<button id="export-users" class="section-action" type="button">EXPORT</button>` : ""}</div>${data.form ? `<div class="sale-form"><input placeholder="Customer name (optional)"><textarea placeholder="Enter (,) separated list of catalogue IDs"></textarea><button class="section-action solid" type="button">CREATE</button></div>` : ""}<div class="table-wrap"><table><thead><tr>${cols}</tr></thead><tbody>${rows}</tbody></table><div class="product-column-menu hidden"><button data-sort="asc">↑ &nbsp; Sort by ASC</button><button data-sort="desc">↓ &nbsp; Sort by DESC</button><button data-filter>▽ &nbsp; Filter</button></div><div class="artist-filter hidden"><label>Columns<select><option>Name</option><option>ID</option></select></label><label>Operator<select><option>contains</option><option>equals</option><option>starts with</option></select></label><label>Value<input id="artist-filter-value" placeholder="Filter value"></label><button class="clear-artist-filter">×</button></div><div class="table-footer"><span>Rows per page: &nbsp; <strong>100</strong></span><span>1–${data.rows.length} of ${key === "orders" ? "584" : key === "users" ? "652" : data.rows.length}</span><button class="pager-button" disabled>‹</button><button class="pager-button next" disabled>›</button></div></div><div class="artist-modal hidden"><div class="artist-modal-card"><button class="artist-modal-close" aria-label="Close">×</button><h2>Add Item</h2><div class="artist-name-fields"><input placeholder="Artist name"></div><button class="artist-add-field" type="button">＋ Add name</button><button class="artist-save" type="button" disabled>SAVE</button></div></div></section>`;
@@ -563,7 +616,8 @@ function selectSection(key) {
   pageTitle.textContent = label;
   breadcrumb.textContent = label;
   renderNav(key);
-  document.querySelector(".page-title-row").classList.remove("hidden");
+  if (key !== "dashboard") document.querySelector(".page-title-row").classList.remove("hidden");
+  if (key === "dashboard") { renderDashboard(); document.querySelector(".sidebar").classList.remove("open"); return; }
   if (key === "products") renderProducts(); else if (datasets[key]) renderDataset(key); else renderEmpty(label);
   document.querySelector(".sidebar").classList.remove("open");
 }

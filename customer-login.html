@@ -1,40 +1,13 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sign in | Pancham Records</title>
-  <style>
-    :root{font-family:Arial,Helvetica,sans-serif;color:#211f1c;background:#f4f4f2}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#f4f4f2}.topbar{height:62px;background:#211f1c;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 max(20px,calc((100% - 1120px)/2))}.topbar a{color:#fff;text-decoration:none;font-weight:700}.login-wrap{min-height:calc(100vh - 62px);display:grid;place-items:center;padding:28px}.card{width:min(440px,100%);background:#fff;border-radius:12px;padding:30px;box-shadow:0 12px 34px #00000012}.card h1{margin:0 0 8px;font-size:27px}.muted{color:#657083;line-height:1.55;margin:0 0 24px}.form{display:grid;gap:15px}.form label{display:grid;gap:7px;color:#5d6878;font-size:14px}.form input{width:100%;padding:13px;border:1px solid #d6d9df;border-radius:7px;font:inherit;color:#211f1c}.primary,.mode{font:inherit;cursor:pointer}.primary{padding:13px 16px;border:0;border-radius:7px;background:#ffca2b;color:#211f1c;font-weight:700}.primary:disabled{opacity:.6}.mode{border:0;background:transparent;color:#795000;text-decoration:underline;padding:5px}.status{min-height:22px;margin:5px 0 0;color:#3d6443;font-size:14px;line-height:1.5}.status.error{color:#a43225}.small{font-size:12px;color:#707782;text-align:center;margin:18px 0 0}@media(max-width:520px){.login-wrap{padding:16px}.card{padding:23px}.topbar{height:56px}}
-  </style>
-</head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#211f1c"><title>Account | Pancham Records</title><link rel="stylesheet" href="/pancham-user-shared.css"></head>
 <body>
-  <header class="topbar"><a href="/PR%20User.html">Pancham Records</a><a href="/PR%20User.html">Back to shop</a></header>
-  <main class="login-wrap"><section class="card"><h1 id="heading">Welcome back</h1><p class="muted" id="intro">Sign in to your Pancham Records account to shop.</p>
-    <form id="login-form" class="form"><label>Email<input id="email" type="email" autocomplete="email" required></label><label>Password<input id="password" type="password" autocomplete="current-password" minlength="6" required></label><button class="primary" id="submit" type="submit">Sign in</button><p class="status" id="status" role="status" aria-live="polite"></p></form>
-    <p class="small"><button class="mode" id="toggle-mode" type="button">Create an account</button></p>
-  </section></main>
-  <script src="/pancham-supabase.js"></script>
+  <div id="pancham-site-header"></div>
+  <main class="pr-login-page"><div class="wrap pr-login-layout"><section class="pr-login-card"><a class="pr-detail-back" href="PR User.html#top">← Back to store</a><h1 id="login-heading">Welcome back</h1><p>Sign in to shop and manage your account.</p><form id="customer-login-form"><label>Email address<input name="email" type="email" autocomplete="email" required></label><label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label><label id="full-name-field" hidden>Your name<input name="full_name" autocomplete="name"></label><button type="submit" id="customer-submit">Sign in</button></form><p id="customer-login-status" role="status" aria-live="polite"></p><p><button type="button" id="toggle-account-mode" class="text-button">Create an account</button></p></section></div></main>
+  <div id="pancham-site-footer"></div>
+  <script src="/pancham-user-header.js"></script><script src="/pancham-user-footer.js"></script><script src="/pancham-supabase.js"></script>
   <script>
-  (()=>{
-    const form=document.getElementById('login-form'),status=document.getElementById('status'),button=document.getElementById('submit'),toggle=document.getElementById('toggle-mode');let createAccount=false,client;
-    const requested=new URLSearchParams(location.search).get('redirect')||'/PR%20User.html';
-    const destination=requested.startsWith('/')&&!requested.startsWith('//')?requested:'/PR%20User.html';
-    const show=(text,error=false)=>{status.textContent=text;status.classList.toggle('error',error)};
-    const redirectIfSignedIn=async()=>{const {data,error}=await client.auth.getSession();if(error)throw error;if(data.session)location.replace(destination)};
-    toggle.addEventListener('click',()=>{createAccount=!createAccount;document.getElementById('heading').textContent=createAccount?'Create your account':'Welcome back';document.getElementById('intro').textContent=createAccount?'Create an account to shop at Pancham Records.':'Sign in to your Pancham Records account to shop.';button.textContent=createAccount?'Create account':'Sign in';document.getElementById('password').autocomplete=createAccount?'new-password':'current-password';toggle.textContent=createAccount?'I already have an account':'Create an account';show('')});
-    form.addEventListener('submit',async event=>{
-      event.preventDefault();if(!client){show('The account service could not connect. Please try again shortly.',true);return}button.disabled=true;show(createAccount?'Creating your account…':'Signing in…');
-      try{
-        const email=document.getElementById('email').value.trim(),password=document.getElementById('password').value;
-        const result=createAccount?await client.auth.signUp({email,password}):await client.auth.signInWithPassword({email,password});
-        if(result.error)throw result.error;
-        if(result.data.session)location.replace(destination);
-        else show(createAccount?'Check your email for a confirmation link, then sign in.':'Sign-in completed. Please try again.');
-      }catch(error){show(error.message||'Could not sign in. Please check your details.',true)}finally{button.disabled=false}
-    });
-    window.panchamSupabaseReady.then(async value=>{client=value;if(!client){show(window.panchamSupabaseStatus?.message||'Account sign-in is unavailable.',true);return}try{await redirectIfSignedIn()}catch(error){show(error.message||'Could not check your account session.',true)}});
-  })();
+  (async()=>{const client=await window.panchamSupabaseReady,form=document.getElementById('customer-login-form'),status=document.getElementById('customer-login-status'),toggle=document.getElementById('toggle-account-mode'),nameField=document.getElementById('full-name-field');let creating=false;const next=new URLSearchParams(location.search).get('next')||'PR User.html#top';function continueToStore(){location.href=/^(?!https?:|\/\/)([\w./?#=&%-]+)$/.test(next)?next:'PR User.html#top';}if(!client){status.textContent='Account services are unavailable. Please try again later.';return;}const {data:sessionData}=await client.auth.getSession();if(sessionData.session)continueToStore();toggle.addEventListener('click',()=>{creating=!creating;nameField.hidden=!creating;nameField.querySelector('input').required=creating;document.getElementById('login-heading').textContent=creating?'Create your account':'Welcome back';document.getElementById('customer-submit').textContent=creating?'Create account':'Sign in';toggle.textContent=creating?'I already have an account':'Create an account';});form.addEventListener('submit',async event=>{event.preventDefault();const values=new FormData(form),email=String(values.get('email')).trim(),password=String(values.get('password')),name=String(values.get('full_name')||'').trim(),button=document.getElementById('customer-submit');button.disabled=true;status.textContent=creating?'Creating your account…':'Signing in…';let result;if(creating){result=await client.auth.signUp({email,password,options:{data:{full_name:name}}});}else{result=await client.auth.signInWithPassword({email,password});}button.disabled=false;if(result.error){status.textContent=result.error.message;return;}if(creating&&!result.data.session){status.textContent='Check your email to confirm your account, then sign in here.';return;}const user=result.data.user;if(user){await client.from('customers').upsert({auth_user_id:user.id,full_name:name||user.user_metadata?.full_name||email.split('@')[0],email:user.email,status:'active'},{onConflict:'auth_user_id'});}continueToStore();});})();
   </script>
 </body>
 </html>

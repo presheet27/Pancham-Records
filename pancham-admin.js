@@ -8,12 +8,6 @@
   const loginCard = document.querySelector('.login-card');
   let catalog = [];
   let currentUser = null;
-  if (!document.getElementById('product-duplicate-styles')) {
-    const style = document.createElement('style');
-    style.id = 'product-duplicate-styles';
-    style.textContent = '.product-actions{white-space:nowrap}.product-actions button{margin-right:7px}.product-duplicate{padding:9px 13px;border:1px solid #287fe1;border-radius:6px;background:#fff;color:#287fe1;font-weight:700;cursor:pointer}.product-duplicate:disabled{opacity:.6;cursor:wait}';
-    document.head.append(style);
-  }
 
   function showLogin(message = '') {
     dashboard.classList.add('hidden');
@@ -31,9 +25,9 @@
 
   function displayProduct(product) {
     return {
-      id: product.product_code || product.id.slice(0, 8),
+      id: product.admin_product_number ?? product.product_code ?? product.id.slice(0, 8),
       dbId: product.id,
-      status: String(product.status || 'inactive').toLowerCase() === 'active' ? 'ACTIVE' : 'INACTIVE',
+      status: product.status === 'active' ? 'ACTIVE' : 'INACTIVE',
       name: product.title,
       type: product.format || 'Vinyl Record',
       category: product.categories?.name || '',
@@ -47,38 +41,13 @@
 
   async function loadProducts(render = true) {
     const { data, error } = await supabase.from('products')
-      .select('*,categories(name)')
+      .select('*,categories(name),catalog_series(code),product_images(*)')
       .order('created_at', { ascending: false });
     if (error) throw error;
     catalog = data || [];
     if (render && typeof renderProducts === 'function') renderProducts();
     return catalog;
   }
-
-  function openProductPopup(productId, duplicate = false) {
-    if (document.getElementById('admin-product-popup')) return;
-    if (!document.getElementById('admin-product-popup-style')) {
-      const style = document.createElement('style');
-      style.id = 'admin-product-popup-style';
-      style.textContent = '.admin-product-popup-window{width:min(1280px,96vw);height:min(94vh,1000px);max-height:94vh;display:flex;flex-direction:column;overflow:hidden}.admin-product-popup-frame{display:block;flex:1;width:100%;min-height:0;border:0;background:#eef2f7}.inactive-pill{display:inline-flex;align-items:center;background:#fee2e2;color:#b42318;border-radius:6px;padding:8px 13px;font-weight:700}.active-pill{display:inline-flex;align-items:center;background:#dff5e4;color:#18843b;border-radius:6px;padding:8px 13px;font-weight:700}';
-      document.head.append(style);
-    }
-    const popup = document.createElement('div');
-    popup.id = 'admin-product-popup';
-    popup.className = 'product-modal-backdrop';
-    const url = `/update-product.html?id=${encodeURIComponent(productId)}${duplicate ? '&duplicate=1' : ''}&embedded=1`;
-    const title = duplicate ? 'Duplicate Product' : 'Update Product';
-    popup.innerHTML = `<section class="product-modal-window admin-product-popup-window" role="dialog" aria-modal="true" aria-labelledby="admin-product-popup-title"><header class="product-modal-header"><h2 id="admin-product-popup-title">${title}</h2><button type="button" data-popup-close aria-label="Close product editor">×</button></header><iframe class="admin-product-popup-frame" title="${title}" src="${url}"></iframe></section>`;
-    popup.querySelector('[data-popup-close]').addEventListener('click', () => popup.remove());
-    popup.addEventListener('click', event => { if (event.target === popup) popup.remove(); });
-    document.body.append(popup);
-  }
-
-  window.addEventListener('message', event => {
-    if (event.origin !== location.origin) return;
-    if (event.data?.type === 'pancham-close-product-popup') document.getElementById('admin-product-popup')?.remove();
-    if (event.data?.type === 'pancham-product-saved') loadProducts().catch(error => console.error('Product refresh failed:', error.message));
-  });
 
   function renderProducts(query = '') {
     const needle = query.trim().toLowerCase();
@@ -87,55 +56,207 @@
       const p = displayProduct(product);
       const code = String(p.id).replace(/[&<>"']/g, '');
       const title = String(p.name).replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[char]);
-      const statusClass = p.status === 'ACTIVE' ? 'active-pill' : 'inactive-pill';
-      return `<tr><td>${code}</td><td><span class="${statusClass}">${p.status}</span></td><td>${title}</td><td>${p.type}</td><td>${p.category}</td><td>${p.price.replace('₹','')}</td><td>${p.mrp.replace('₹','')}</td><td>${p.available}</td><td>${p.sold}</td><td class="product-actions"><button class="product-open" type="button" data-product-edit="${product.id}">OPEN</button><button class="product-duplicate" type="button" data-product-duplicate="${product.id}">DUPLICATE</button></td></tr>`;
-    }).join('') : '';
-    contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>Products</h2><div class="header-actions"><input id="product-search" class="search-input" type="search" placeholder="Search by Title..." value="${query.replace(/[&<>"']/g, '')}" /><button id="add-product" class="section-action" type="button">ADD PRODUCT</button></div></div><div class="table-wrap"><table><thead><tr>${['Product ID','Status','Name','Product Type','Category','Selling Price','MRP','Available','Sold','Action'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
+      return `<tr><td>${code}</td><td><span class="${p.status === 'ACTIVE' ? 'active-pill' : 'inactive-pill'}">${p.status}</span></td><td>${title}</td><td>${p.type}</td><td>${p.category}</td><td>${p.price.replace('₹','')}</td><td>${p.mrp.replace('₹','')}</td><td>${p.available}</td><td>${p.sold}</td><td class="product-actions"><button class="product-open" type="button" data-product-edit="${product.id}">OPEN</button><button class="product-duplicate" type="button" data-product-copy="${product.id}">DUPLICATE</button></td></tr>`;
+    }).join('') : '<tr><td colspan="10">No products in Supabase yet. Use ADD PRODUCT to create the first listing.</td></tr>';
+    contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>Products</h2><div class="header-actions"><input id="product-search" class="search-input" type="search" placeholder="Search by Title..." value="${query.replace(/[&<>"']/g, '')}" /><button id="add-product" class="section-action" type="button">ADD PRODUCT</button></div></div><div class="table-wrap"><table><thead><tr>${['Product ID','Status','Name','Product Type','Category','Selling Price','MRP','Available','Sold','Action'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table><div class="table-footer"><span>${filtered.length} products from Supabase</span></div></div></section>`;
     document.getElementById('product-search').addEventListener('input', event => renderProducts(event.target.value));
-    document.getElementById('add-product').addEventListener('click', () => renderAddProduct());
+    document.getElementById('add-product').addEventListener('click', () => openProductEditor());
     contentRoot.querySelectorAll('[data-product-edit]').forEach(button => button.addEventListener('click', () => {
-      openProductPopup(button.dataset.productEdit);
+      const product = catalog.find(item => item.id === button.dataset.productEdit);
+      if (product) openProductEditor(product);
     }));
-    contentRoot.querySelectorAll('[data-product-duplicate]').forEach(button => button.addEventListener('click', () => {
-      const product = catalog.find(item => item.id === button.dataset.productDuplicate);
-      if (!currentUser) {
-        window.alert('Sign in with an approved admin account to duplicate products.');
-        return;
-      }
-      if (product) openProductPopup(product.id, true);
+    contentRoot.querySelectorAll('[data-product-copy]').forEach(button => button.addEventListener('click', () => {
+      const product = catalog.find(item => item.id === button.dataset.productCopy);
+      if (product) openProductEditor(product, { duplicate: true });
     }));
   }
   window.renderProducts = renderProducts;
 
-  function openProductEditor(product = null) {
+  function openProductEditor(product = null, { duplicate = false } = {}) {
     if (document.getElementById('pancham-product-editor')) return;
     const p = product || {};
+    const editing = Boolean(product && !duplicate);
     const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[char]);
-    document.body.insertAdjacentHTML('beforeend', `<div id="pancham-product-editor" class="product-modal-backdrop"><section class="product-modal-window" role="dialog" aria-modal="true" aria-labelledby="pancham-editor-title"><header class="product-modal-header"><h2 id="pancham-editor-title">${product ? 'Update product' : 'Add product'}</h2><button type="button" data-editor-close aria-label="Close">×</button></header><div class="product-modal-scroll"><form id="pancham-product-form" class="product-form"><div class="form-grid">
-      <label class="span-all">Title<input name="title" value="${esc(p.title)}" required></label>
-      <label>Artist<input name="artist" value="${esc(p.artist)}"></label>
-      <label>Record label<input name="record_label" value="${esc(p.record_label)}"></label>
-      <label>Release year<input name="release_year" type="number" min="1800" max="2200" value="${esc(p.release_year)}"></label>
-      <label>Format<select name="format"><option ${p.format === 'Vinyl Record' || !p.format ? 'selected' : ''}>Vinyl Record</option><option ${p.format === 'Cassette' ? 'selected' : ''}>Cassette</option><option ${p.format === 'CD' ? 'selected' : ''}>CD</option><option ${p.format === 'Other' ? 'selected' : ''}>Other</option></select></label>
-      <label>Category<input name="category" value="${esc(p.categories?.name)}" placeholder="e.g. Movie Sound Track"></label>
-      <label>Price (INR)<input name="price" type="number" min="0" step="0.01" value="${esc(p.price ?? '')}" required></label>
-      <label>Compare at price (INR)<input name="compare_at_price" type="number" min="0" step="0.01" value="${esc(p.compare_at_price ?? '')}"></label>
-      <label>Quantity available<input name="stock_quantity" type="number" min="0" step="1" value="${esc(p.stock_quantity ?? 0)}" required></label>
-      <label>Status<select name="status"><option value="active" ${p.status === 'active' || !p.status ? 'selected' : ''}>Active (visible on PR User)</option><option value="inactive" ${p.status === 'inactive' ? 'selected' : ''}>Inactive (hidden from PR User)</option></select></label>
-      <label class="span-all">Cover image URL<input name="cover_image_url" type="url" value="${esc(p.cover_image_url)}" placeholder="https://..."></label>
+    const selected = value => (p[value] ?? '');
+    const arr = value => Array.isArray(p[value]) ? p[value].join(', ') : (p[value] || '');
+    const detailRows = Array.isArray(p.product_details) ? p.product_details : [];
+    let productImageQueue = Array.isArray(p.product_images) ? [...p.product_images].sort((a,b) => a.display_order - b.display_order).map(image => ({ ...image, file: null, preview: image.image_url })) : [];
+    document.body.insertAdjacentHTML('beforeend', `<div id="pancham-product-editor" class="product-modal-backdrop"><section class="product-modal-window" role="dialog" aria-modal="true" aria-labelledby="pancham-editor-title"><header class="product-modal-header"><h2 id="pancham-editor-title">${editing ? 'Update Product' : duplicate ? 'Duplicate Product' : 'Add Product'}</h2><button type="button" data-editor-close aria-label="Close">×</button></header><div class="product-modal-scroll"><form id="pancham-product-form" class="product-form">
+      <div class="pancham-editor-banner"><strong>${editing ? 'Update Product' : duplicate ? 'Duplicate Product' : 'Create Product'}</strong><label class="switch-line"><input name="status_active" type="checkbox" ${!p.status || p.status === 'active' ? 'checked' : ''}><span>Active</span></label></div>
+      <div class="form-grid">
+      <label>Condition Type<select name="condition_type" required><option value="">Choose</option><option ${selected('condition_type') === 'New' ? 'selected' : ''}>New</option><option ${selected('condition_type') === 'Preowned' ? 'selected' : ''}>Preowned</option></select></label>
+      <label>Product Type<select name="format"><option ${p.format === 'Vinyl Record' || !p.format ? 'selected' : ''}>Vinyl Record</option><option ${p.format === 'Cassette' ? 'selected' : ''}>Cassette</option><option ${p.format === 'Liquid' ? 'selected' : ''}>Liquid</option><option ${p.format === 'CD' ? 'selected' : ''}>CD</option><option ${p.format === 'Other' ? 'selected' : ''}>Other</option></select></label>
+      <label>Category<input name="category" value="${esc(p.categories?.name)}" placeholder="Movie Sound Track"></label>
+      <section class="pancham-editor-section condition-edit-grid span-all"><h3>Condition Details</h3><label>Condition of Cover<input name="condition_of_cover" value="${esc(p.condition_of_cover)}"></label><label>Condition of Record<input name="condition_of_record" value="${esc(p.condition_of_record)}"></label></section>
+      <label class="span-all">Title<input name="title" value="${esc(duplicate ? `${p.title || ''} (Copy)` : p.title)}" required></label>
       <label class="span-all">Description<textarea name="description" class="description">${esc(p.description)}</textarea></label>
-      <label class="switch-line"><input name="is_featured" type="checkbox" ${p.is_featured ? 'checked' : ''}> Featured</label>
-      </div><p style="color:#69758a;font-size:13px">Active products appear on PR User. Updates are published to the customer page as soon as Supabase receives them.</p><div style="display:flex;justify-content:flex-end;gap:10px"><button type="button" class="section-action" data-editor-close>Cancel</button><button type="submit" class="section-action">Save product</button></div><p id="pancham-save-message" role="status"></p></form></div></section></div>`);
+      <section class="pancham-editor-section span-all" id="pancham-type-details"><h3>Product type details</h3><div class="form-grid"></div></section>
+      <label>Label<input name="record_label" value="${esc(p.record_label)}"></label><label>Year<input name="release_year" type="number" min="1800" max="2200" value="${esc(p.release_year)}"></label>
+      <label>Series ID<input name="series_code" list="admin-series-options" value="${esc(p.catalog_series?.code || '')}" placeholder="Series code"></label>
+      <label>Catalogue Number<input name="product_code" value="${esc(duplicate ? '' : p.product_code)}"></label>
+      <label>Max Quantity<input name="max_quantity" type="number" min="0" value="${esc(p.max_quantity ?? 0)}"></label>
+      <label>MRP (INR)<input name="compare_at_price" type="number" min="0" step="0.01" value="${esc(p.compare_at_price ?? 0)}"></label>
+      <label>Selling Price (INR)<input name="price" type="number" min="0" step="0.01" value="${esc(p.price ?? '')}" required></label>
+      <label>Quantity Available<input name="stock_quantity" type="number" min="0" value="${esc(p.stock_quantity ?? 0)}" required></label>
+      <label>Country<input name="country" value="${esc(p.country)}"></label><label>Language<input name="language" value="${esc(p.language)}"></label>
+      <label class="artist-picker-label">Select Artists<div class="artist-picker" data-artist-picker><div class="artist-chip-list" data-artist-chips></div><input type="text" data-artist-search="artists" list="admin-artist-options" placeholder="Type at least 3 letters"></div><input type="hidden" name="artists" value="${esc(arr('artists') || p.artist)}"></label>
+      <label class="artist-picker-label">Select lyricists<div class="artist-picker" data-artist-picker><div class="artist-chip-list" data-artist-chips></div><input type="text" data-artist-search="lyricists" list="admin-artist-options" placeholder="Type at least 3 letters"></div><input type="hidden" name="lyricists" value="${esc(arr('lyricists'))}"></label>
+      <label class="artist-picker-label">Select Music Directors<div class="artist-picker" data-artist-picker><div class="artist-chip-list" data-artist-chips></div><input type="text" data-artist-search="music_directors" list="admin-artist-options" placeholder="Type at least 3 letters"></div><input type="hidden" name="music_directors" value="${esc(arr('music_directors'))}"></label>
+      <div class="span-all"><span class="editor-field-heading">Product Tag</span><div class="tag-radio-options">${['Exclusive','Prebooking','Bestseller','Premium','Rare','Coming Soon','Latest Releases','On Discount','Combo'].map(tag=>`<label><input type="radio" name="product_tag" value="${tag}" ${p.product_tag===tag?'checked':''}><span>${tag}</span></label>`).join('')}</div></div>
+      <label class="span-all">Product Images<input id="pancham-image-files" type="file" accept="image/*" multiple><small>Choose up to 10 images. The first image is the cover; use the arrows to change upload order.</small></label>
+      <div id="pancham-image-preview" class="pancham-image-preview span-all"></div>
+      <label class="switch-line"><input name="free_courier_charge" type="checkbox" ${p.free_courier_charge ? 'checked' : ''}> Free Courier Charge</label>
+      <label class="switch-line"><input name="is_featured" type="checkbox" ${p.is_featured ? 'checked' : ''}> Featured product</label>
+      </div><datalist id="admin-artist-options"></datalist><datalist id="admin-series-options"></datalist>
+      <section class="pancham-editor-section"><h3>Details</h3><div id="pancham-detail-rows"></div><button type="button" class="section-action" data-detail-add>ADD DETAIL</button></section>
+      <section class="pancham-editor-section"><h3>Records and media</h3><label>Number of records / discs in this product<input name="media_count" id="pancham-media-count" type="number" min="0" max="50" value="${esc(p.media_count ?? 0)}" disabled></label><div id="pancham-media-editor"></div><h3>Records</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Action</th></tr></thead><tbody id="pancham-record-rows"></tbody></table></div><h3>Product Catalogue</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Series ID</th><th>Catalogue ID</th><th>Status</th></tr></thead><tbody id="pancham-catalogue-rows"></tbody></table></div></section>
+      <p id="pancham-save-message" role="status"></p><div style="display:flex;justify-content:flex-end;gap:10px"><button type="button" class="section-action" data-editor-close>Cancel</button><button type="submit" class="section-action" id="pancham-save-button" ${product ? 'disabled' : ''}>${editing ? 'Save changes' : 'Save product'}</button></div></form></div></section></div>`);
     const editor = document.getElementById('pancham-product-editor');
     editor.querySelectorAll('[data-editor-close]').forEach(button => button.addEventListener('click', () => editor.remove()));
     editor.addEventListener('click', event => { if (event.target === editor) editor.remove(); });
-    document.getElementById('pancham-product-form').addEventListener('submit', async event => {
+    const productForm = document.getElementById('pancham-product-form');
+    const saveControl = document.getElementById('pancham-save-button');
+    const detailRowsRoot = document.getElementById('pancham-detail-rows');
+    const typedDetailKeys = ['Vinyl Record Type','RPM','Color','Cassette Type','CD Type','Disc Count','Volume','Liquid Type'];
+    const customDetails = detailRows.filter(detail => !typedDetailKeys.includes(detail.key));
+    const detailRowMarkup = detail => `<div class="pancham-detail-row" data-detail-row><input data-detail-key placeholder="Key" value="${esc(detail.key)}"><textarea data-detail-value placeholder="Description">${esc(detail.description)}</textarea><button type="button" data-detail-remove aria-label="Remove detail">×</button></div>`;
+    detailRowsRoot.innerHTML = customDetails.length ? customDetails.map(detailRowMarkup).join('') : detailRowMarkup({});
+    productForm.querySelector('[data-detail-add]').addEventListener('click', () => { detailRowsRoot.insertAdjacentHTML('beforeend', detailRowMarkup({})); dirty = true; validateEditor(); });
+    detailRowsRoot.addEventListener('click', event => { if (!event.target.closest('[data-detail-remove]')) return; event.target.closest('[data-detail-row]').remove(); dirty = true; validateEditor(); });
+    let dirty = false;
+    const validateEditor = () => {
+      const mediaCount = Number(productForm.elements.media_count.value || 0);
+      const requiresRecords = ['Vinyl Record','Cassette','CD'].includes(productForm.elements.format.value);
+      const invalidField = productForm.querySelector(':invalid');
+      const baseValid = productForm.checkValidity() && productImageQueue.length > 0;
+      productForm.elements.media_count.disabled = !baseValid;
+      const reason = !productForm.checkValidity() ? `Complete the required field: ${invalidField?.labels?.[0]?.textContent.trim() || invalidField?.name || 'product information'}.` : productImageQueue.length === 0 ? 'Add at least one product image before saving.' : (requiresRecords && mediaCount < 1) ? 'Enter at least one record or disc to continue.' : (Boolean(product) && !dirty) ? 'Make a change to enable Save changes.' : '';
+      saveControl.disabled = Boolean(reason);
+      const status = document.getElementById('pancham-save-message');
+      if (status && !status.textContent.startsWith('Saving')) { status.textContent = reason; status.style.color = reason ? '#a35200' : ''; }
+    };
+    productForm.addEventListener('input', event => { if (event.target.matches('[data-artist-search]')) return; dirty = true; validateEditor(); });
+    productForm.addEventListener('change', event => { if (event.target.matches('[data-artist-search]')) return; dirty = true; validateEditor(); });
+    const artistsResult = await supabase.from('artists').select('name').order('name');
+    let knownArtistNames = artistsResult.error ? [] : artistsResult.data.map(item => item.name);
+    const artistOptions = document.getElementById('admin-artist-options');
+    if (!artistsResult.error) artistOptions.innerHTML = knownArtistNames.map(name => `<option value="${esc(name)}"></option>`).join('');
+    const seriesList = await supabase.from('catalog_series').select('code').eq('is_active',true).order('code');
+    if (!seriesList.error) document.getElementById('admin-series-options').innerHTML = seriesList.data.map(row => `<option value="${esc(row.code)}"></option>`).join('');
+    const detailsPanel = document.querySelector('#pancham-type-details .form-grid');
+    const detailValue = key => detailRows.find(row => row.key === key)?.description || '';
+    const selectField = (label,name,current,options) => `<label>${label}<select name="${name}">${[...new Set([...(current?[current]:[]),...options])].map(value=>`<option value="${esc(value)}" ${current===value?'selected':''}>${esc(value)}</option>`).join('')}</select></label>`;
+    const renderTypeFields = () => {
+      const format = productForm.elements.format.value;
+      const choices = {
+        'Vinyl Record': `${selectField('Category','type_vinyl_category',detailValue('Vinyl Record Type'),['LP / 12"','EP / 12"','Single / 7"','Single / 10"','Single / 12"','Other'])}${selectField('RPM','type_vinyl_rpm',detailValue('RPM'),['33 1/3','45','78','Other'])}<label>Color<input name="type_vinyl_color" value="${esc(detailValue('Color') || 'Black')}"></label>`,
+        'Cassette': `<div class="cassette-type-options span-all"><span>Cassette Type</span>${['Normal','Chrome','Metal'].map(value=>`<label><input type="radio" name="type_cassette" value="${value}" ${detailValue('Cassette Type')===value||(!detailValue('Cassette Type')&&value==='Normal')?'checked':''}><span>${value}</span></label>`).join('')}</div>`,
+        'CD': `<label>CD Type<select name="type_cd"><option value="Audio CD" ${detailValue('CD Type') === 'Audio CD' ? 'selected' : ''}>Audio CD</option><option value="VCD" ${detailValue('CD Type') === 'VCD' ? 'selected' : ''}>VCD</option><option value="DVD" ${detailValue('CD Type') === 'DVD' ? 'selected' : ''}>DVD</option></select></label><label>Disc count<input name="type_cd_discs" type="number" min="1" value="${esc(detailValue('Disc Count') || 1)}"></label>`,
+        'Liquid': `<label>Volume<input name="type_liquid_volume" value="${esc(detailValue('Volume'))}" placeholder="ml"></label><label>Liquid type<input name="type_liquid_kind" value="${esc(detailValue('Liquid Type'))}"></label>`
+      };
+      detailsPanel.innerHTML = choices[format] || '<p>Choose a product type to add its type details.</p>';
+    };
+    renderTypeFields(); productForm.elements.format.addEventListener('change', () => { renderTypeFields(); renderMediaEditor(); validateEditor(); });
+    const mediaEditor = document.getElementById('pancham-media-editor');
+    const renderEditorTables = () => {
+      const records = [...mediaEditor.querySelectorAll('[data-media-record]')];
+      document.getElementById('pancham-record-rows').innerHTML = records.length ? records.map((record,index)=>`<tr><td>${index+1}</td><td>${esc(record.querySelector('[data-media-title]').value || `Record ${index+1}`)}</td><td><span>OPEN</span></td></tr>`).join('') : '<tr><td colspan="3">No records added.</td></tr>';
+      document.getElementById('pancham-catalogue-rows').innerHTML = `<tr><td>${esc(p.admin_product_number || 'New')}</td><td>${esc(p.catalog_series?.code || '—')}</td><td>${esc(p.product_code || '—')}</td><td>${esc(p.status || 'Draft').toUpperCase()}</td></tr>`;
+    };
+    let currentMedia = Array.isArray(p.media) ? p.media : [];
+    const trackMarkup = (track = {}) => `<article class="pancham-track" data-media-track><label>Track title<input data-track-title value="${esc(track.title)}"></label><label>Singers<input data-track-singers value="${esc(track.singers)}"></label><label>Lyricists<input data-track-lyricists value="${esc(track.lyricists)}"></label><label>Music directors<input data-track-directors value="${esc(track.music_directors)}"></label><label>Select Side<select data-track-side></select></label><button type="button" data-track-remove>Remove track</button></article>`;
+    function renderMediaEditor() {
+      const count = Math.max(0,Math.min(50,Number(productForm.elements.media_count.value || 0)));
+      const options = count === 1 ? ['A','B'] : ['A','B','C','D'];
+      mediaEditor.innerHTML = Array.from({length:count},(_,i)=>{
+        const media = currentMedia[i] || {};
+        const tracks = Array.isArray(media.songs) && media.songs.length ? media.songs : [{}];
+        return `<section class="pancham-record" data-media-record><header><strong>Record ${i+1}</strong><span>Side options: ${options.join(', ')}</span></header><label>Media title<input data-media-title value="${esc(media.title)}" placeholder="Optional record / media title"></label><div data-track-list>${tracks.map(trackMarkup).join('')}</div><button type="button" data-track-add>Add track</button></section>`;
+      }).join('');
+      mediaEditor.querySelectorAll('[data-track-side]').forEach(select=>{select.innerHTML=options.map(side=>`<option value="${side}">${side}</option>`).join('');});
+      mediaEditor.querySelectorAll('[data-media-record]').forEach((record,index)=>record.querySelectorAll('[data-track-side]').forEach((select,trackIndex)=>{const current=currentMedia[index]?.songs?.[trackIndex]?.side;if(current&&[...select.options].some(o=>o.value===current))select.value=current;}));
+      renderEditorTables();
+    }
+    const readMediaDraft = () => { currentMedia = [...mediaEditor.querySelectorAll('[data-media-record]')].map(record=>({title:record.querySelector('[data-media-title]').value,songs:[...record.querySelectorAll('[data-media-track]')].map(track=>({title:track.querySelector('[data-track-title]').value,singers:track.querySelector('[data-track-singers]').value,lyricists:track.querySelector('[data-track-lyricists]').value,music_directors:track.querySelector('[data-track-directors]').value,side:track.querySelector('[data-track-side]').value}))})); };
+    mediaEditor.addEventListener('input',()=>{readMediaDraft();renderEditorTables();});
+    productForm.elements.media_count.addEventListener('input',()=>{readMediaDraft();dirty=true;renderMediaEditor();validateEditor();});
+    renderMediaEditor();
+    mediaEditor.addEventListener('click',event=>{
+      const add=event.target.closest('[data-track-add]'),remove=event.target.closest('[data-track-remove]');
+      if(add){add.parentElement.querySelector('[data-track-list]').insertAdjacentHTML('beforeend',trackMarkup());const select=add.parentElement.querySelector('[data-track-list] [data-track-side]:last-child');select.innerHTML=(Number(productForm.elements.media_count.value)===1?['A','B']:['A','B','C','D']).map(side=>`<option>${side}</option>`).join('');}
+      if(remove)remove.closest('[data-media-track]').remove();
+      if(add||remove){dirty=true;renderEditorTables();validateEditor();}
+    });
+    validateEditor();
+    productForm.querySelectorAll('[data-artist-picker]').forEach(picker => {
+      const input = picker.querySelector('[data-artist-search]');
+      const hidden = picker.parentElement.querySelector(`input[name="${input.dataset.artistSearch}"]`);
+      const chips = picker.querySelector('[data-artist-chips]');
+      let selectedNames = (hidden.value || '').split(',').map(name => name.trim()).filter(Boolean);
+      const paint = () => {
+        chips.innerHTML = selectedNames.map((name,index) => `<span class="artist-chip">${esc(name)}<button type="button" data-chip-remove="${index}" aria-label="Remove ${esc(name)}">×</button></span>`).join('');
+        hidden.value = selectedNames.join(', ');
+      };
+      const saveUnknownName = async name => {
+        if ([...name].filter(ch => /\p{L}/u.test(ch)).length < 3) return;
+        const existing = selectedNames.find(value => value.toLowerCase() === name.toLowerCase());
+        if (existing) { input.value = ''; return; }
+        const known = knownArtistNames.find(value => value.toLowerCase() === name.toLowerCase());
+        if (!known) {
+          const { error } = await supabase.from('artists').upsert({ name }, { onConflict: 'name', ignoreDuplicates: true });
+          if (error) { window.alert(error.message); return; }
+          knownArtistNames = [...knownArtistNames, name].sort((a,b) => a.localeCompare(b));
+          artistOptions.innerHTML = knownArtistNames.map(value => `<option value="${esc(value)}"></option>`).join('');
+        }
+        selectedNames.push(known || name);
+        paint(); input.value = ''; dirty = true; validateEditor();
+      };
+      paint();
+      input.addEventListener('input', () => {
+        const query = input.value.trim();
+        const letters = [...query].filter(ch => /\p{L}/u.test(ch)).length;
+        artistOptions.innerHTML = letters < 3 ? '' : knownArtistNames.filter(name => name.toLowerCase().includes(query.toLowerCase())).map(name => `<option value="${esc(name)}"></option>`).join('');
+      });
+      input.addEventListener('keydown', event => {
+        if (event.key === 'Enter') { event.preventDefault(); saveUnknownName(input.value.trim()); }
+        if (event.key === 'Backspace' && !input.value && selectedNames.length) { selectedNames.pop(); paint(); dirty = true; validateEditor(); }
+      });
+      input.addEventListener('change', () => { if (knownArtistNames.some(name => name.toLowerCase() === input.value.trim().toLowerCase())) saveUnknownName(input.value.trim()); });
+      chips.addEventListener('click', event => {
+        const remove = event.target.closest('[data-chip-remove]'); if (!remove) return;
+        selectedNames.splice(Number(remove.dataset.chipRemove),1); paint(); dirty = true; validateEditor();
+      });
+    });
+    const imagePreview = document.getElementById('pancham-image-preview');
+    const renderImageQueue = () => {
+      imagePreview.innerHTML = productImageQueue.map((image,index) => `<div class="pancham-image-item"><img src="${esc(image.preview || image.image_url)}" alt="Product image ${index+1}"><strong>${index === 0 ? 'Cover image' : `Image ${index+1}`}</strong><div><button type="button" data-image-up="${index}" ${index === 0 ? 'disabled' : ''}>↑</button><button type="button" data-image-down="${index}" ${index === productImageQueue.length-1 ? 'disabled' : ''}>↓</button><button type="button" data-image-remove="${index}">Remove</button></div></div>`).join('');
+    };
+    renderImageQueue();
+    document.getElementById('pancham-image-files').addEventListener('change', event => {
+      const files = [...event.target.files];
+      const room = Math.max(0, 10 - productImageQueue.length);
+      files.slice(0, room).forEach(file => productImageQueue.push({ file, preview: URL.createObjectURL(file), id: null, image_url: null }));
+      event.target.value = '';
+      if (files.length > room) window.alert('You can add up to 10 product images.');
+      renderImageQueue();
+      dirty = true; validateEditor();
+    });
+    imagePreview.addEventListener('click', event => {
+      const up = event.target.closest('[data-image-up]'), down = event.target.closest('[data-image-down]'), remove = event.target.closest('[data-image-remove]');
+      const index = Number(up?.dataset.imageUp ?? down?.dataset.imageDown ?? remove?.dataset.imageRemove);
+      if (up && index > 0) [productImageQueue[index-1],productImageQueue[index]] = [productImageQueue[index],productImageQueue[index-1]];
+      if (down && index < productImageQueue.length-1) [productImageQueue[index+1],productImageQueue[index]] = [productImageQueue[index],productImageQueue[index+1]];
+      if (remove) { const deleted = productImageQueue.splice(index,1)[0]; if (deleted?.file) URL.revokeObjectURL(deleted.preview); }
+      renderImageQueue(); dirty = true; validateEditor();
+    });
+    productForm.addEventListener('submit', async event => {
       event.preventDefault();
       const saveButton = event.currentTarget.querySelector('[type="submit"]');
       const message = document.getElementById('pancham-save-message');
       saveButton.disabled = true;
       message.textContent = 'Saving to Supabase…';
       const values = new FormData(event.currentTarget);
+      if (!editing && productImageQueue.length === 0) { message.textContent = 'Add at least one product image before saving.'; saveButton.disabled = false; return; }
       const categoryName = String(values.get('category') || '').trim();
       let categoryId = p.category_id || null;
       try {
@@ -154,8 +275,14 @@
         const payload = {
           title,
           slug: product ? (p.slug || slug) : `${slug}-${Date.now().toString(36)}`,
-          product_code: p.product_code || (product ? null : `PR-${Date.now().toString().slice(-8)}`),
-          artist: String(values.get('artist') || '').trim() || null,
+          product_code: String(values.get('product_code') || '').trim() || null,
+          condition_type: String(values.get('condition_type') || ''),
+          condition_of_cover: String(values.get('condition_of_cover') || '').trim() || null,
+          condition_of_record: String(values.get('condition_of_record') || '').trim() || null,
+          artist: String(values.get('artists') || '').split(',').map(x => x.trim()).filter(Boolean).join(', ') || null,
+          artists: String(values.get('artists') || '').split(',').map(x => x.trim()).filter(Boolean),
+          lyricists: String(values.get('lyricists') || '').split(',').map(x => x.trim()).filter(Boolean),
+          music_directors: String(values.get('music_directors') || '').split(',').map(x => x.trim()).filter(Boolean),
           record_label: String(values.get('record_label') || '').trim() || null,
           release_year: values.get('release_year') ? Number(values.get('release_year')) : null,
           format: String(values.get('format') || 'Vinyl Record'),
@@ -163,18 +290,66 @@
           price: Number(values.get('price')),
           compare_at_price: values.get('compare_at_price') ? Number(values.get('compare_at_price')) : null,
           stock_quantity: Number(values.get('stock_quantity')),
-          status: String(values.get('status')),
-          cover_image_url: String(values.get('cover_image_url') || '').trim() || null,
+          cover_image_url: productImageQueue[0]?.image_url || String(values.get('cover_image_url') || '').trim() || null,
           description: String(values.get('description') || '').trim() || null,
+          max_quantity: Number(values.get('max_quantity') || 0),
+          country: String(values.get('country') || '').trim() || null,
+          language: String(values.get('language') || '').trim() || null,
+          product_tag: String(values.get('product_tag') || '').trim() || null,
+          free_courier_charge: values.get('free_courier_charge') === 'on',
+          product_details: [...detailRowsRoot.querySelectorAll('[data-detail-row]')].map(row => ({key:row.querySelector('[data-detail-key]').value.trim(),description:row.querySelector('[data-detail-value]').value.trim()})).filter(detail => detail.key || detail.description),
+          media_count: Number(values.get('media_count') || 0),
+          media: [...mediaEditor.querySelectorAll('[data-media-record]')].map(record=>({title:record.querySelector('[data-media-title]').value.trim(),songs:[...record.querySelectorAll('[data-media-track]')].map(track=>({title:track.querySelector('[data-track-title]').value.trim(),singers:track.querySelector('[data-track-singers]').value.trim(),lyricists:track.querySelector('[data-track-lyricists]').value.trim(),music_directors:track.querySelector('[data-track-directors]').value.trim(),side:track.querySelector('[data-track-side]').value})).filter(song=>song.title||song.singers||song.lyricists||song.music_directors)})),
           is_featured: values.get('is_featured') === 'on',
-          currency: 'INR'
+          status: values.has('status_active') ? 'active' : 'inactive',
+          currency: 'INR',
+          admin_product_number: editing ? p.admin_product_number : undefined
         };
-        const result = product
-          ? await supabase.from('products').update(payload).eq('id', product.id)
-          : await supabase.from('products').insert(payload);
-        if (result.error) throw result.error;
+        payload.product_details = payload.product_details.filter(detail => !typedDetailKeys.includes(detail.key));
+        const typeDetails = { 'Vinyl Record Type':values.get('type_vinyl_category'),'RPM':values.get('type_vinyl_rpm'),'Color':values.get('type_vinyl_color'),'Cassette Type':values.get('type_cassette'),'CD Type':values.get('type_cd'),'Disc Count':values.get('type_cd_discs'),'Volume':values.get('type_liquid_volume'),'Liquid Type':values.get('type_liquid_kind') };
+        Object.entries(typeDetails).forEach(([key,value]) => { if (value !== null && String(value).trim()) payload.product_details.push({key,description:String(value).trim()}); });
+        const seriesCode = String(values.get('series_code') || '').trim();
+        if (seriesCode) {
+          const { data: series, error: seriesError } = await supabase.from('catalog_series').select('id').eq('code', seriesCode).maybeSingle();
+          if (seriesError) throw seriesError;
+          if (!series) throw new Error(`Series “${seriesCode}” is not in the Series list yet.`);
+          payload.catalog_series_id = series.id;
+        } else payload.catalog_series_id = null;
+        let productId = product?.id;
+        if (editing) {
+          const result = await supabase.from('products').update(payload).eq('id', product.id);
+          if (result.error) throw result.error;
+        } else {
+          const result = await supabase.from('products').insert(payload).select('id').single();
+          if (result.error) throw result.error;
+          productId = result.data.id;
+        }
+        const savedImages = [];
+        for (let index = 0; index < productImageQueue.length; index += 1) {
+          const item = productImageQueue[index];
+          let imageUrl = item.image_url;
+          if (item.file) {
+            const safeName = item.file.name.replace(/[^a-zA-Z0-9._-]+/g, '-');
+            const path = `${productId}/${Date.now()}-${index}-${safeName}`;
+            const { error: uploadError } = await supabase.storage.from('product-images').upload(path, item.file, { upsert: true });
+            if (uploadError) throw uploadError;
+            imageUrl = supabase.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+          }
+          if (imageUrl) savedImages.push({ product_id: productId, image_url: imageUrl, alt_text: `${payload.title} image ${index + 1}`, display_order: index });
+        }
+        if (editing) { const { error: clearError } = await supabase.from('product_images').delete().eq('product_id', productId); if (clearError) throw clearError; }
+        if (savedImages.length) {
+          const { error: imageError } = await supabase.from('product_images').insert(savedImages);
+          if (imageError) throw imageError;
+          const { error: coverError } = await supabase.from('products').update({ cover_image_url: savedImages[0].image_url }).eq('id', productId);
+          if (coverError) throw coverError;
+        }
+        const names = [...new Set([...payload.artists, ...payload.lyricists, ...payload.music_directors])];
+        for (const name of names) await supabase.from('artists').upsert({ name }, { onConflict: 'name', ignoreDuplicates: true });
         await loadProducts();
+        const savedProduct = catalog.find(item => item.id === productId);
         editor.remove();
+        if (!editing && savedProduct) { window.alert('Product added Successfully'); openProductEditor(savedProduct); }
       } catch (error) {
         message.textContent = error.message || 'Could not save this product.';
         message.style.color = '#b42318';
@@ -182,230 +357,125 @@
       }
     });
   }
-  window.openAddProductModal = () => renderAddProduct();
+  window.openAddProductModal = () => openProductEditor();
 
-  document.addEventListener('submit', async event => {
-    const form = event.target;
-    if (form?.id !== 'product-form') return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    if (!currentUser) {
-      setSaveStatus(form, 'Sign in with an approved Supabase admin account to save this product.', true);
-      return;
-    }
-    if (!form.checkValidity()) {
-      form.reportValidity();
-      setSaveStatus(form, 'Please complete all required product fields before saving.', true);
-      return;
-    }
-    const selectedImages = window.panchamSelectedProductImages || [];
-    const mediaEntries = [...form.querySelectorAll('#media-groups .media-entry')];
-    if (!selectedImages.length || !mediaEntries.length) {
-      setSaveStatus(form, 'Add at least one product image and create the media details before saving.', true);
-      return;
-    }
-
-    const submitButton = form.querySelector('button[type="submit"]');
-    submitButton.disabled = true;
-    setSaveStatus(form, 'Saving product and images to Supabase…');
-    const field = selector => form.querySelector(selector);
-    const value = selector => field(selector)?.value?.trim() || '';
-    const labelValue = label => [...form.querySelectorAll('label.floating-field')]
-      .find(item => item.textContent.toLowerCase().includes(label.toLowerCase()))?.querySelector('input')?.value || '';
-    const people = role => {
-      const box = [...form.querySelectorAll('.search-select')]
-        .find(item => item.dataset.role.toLowerCase() === role.toLowerCase());
-      return [...(box?.querySelectorAll('.person-chip') || [])];
-    };
-    const peopleValues = role => [...people(role)].map(chip => chip.dataset.name || chip.textContent.replace(/\s*×\s*$/, '').trim()).filter(Boolean);
-    const media = mediaEntries.map(entry => ({
-      title: entry.querySelector('.media-title-row input')?.value.trim() || '',
-      songs: [...entry.querySelectorAll('.media-song-card')].map(song => {
-        const selects = song.querySelectorAll('select');
-        return {
-          title: song.querySelector('input[placeholder="Title"]')?.value.trim() || '',
-          singers: selects[0]?.value || '',
-          lyricists: selects[1]?.value || '',
-          music_directors: selects[2]?.value || '',
-          side: selects[3]?.value || ''
-        };
-      }).filter(song => song.title || song.singers || song.lyricists || song.music_directors)
-    }));
-    const productDetails = [...form.querySelectorAll('#detail-list .detail-row')].map(row => ({
-      key: row.querySelector('input')?.value.trim() || '',
-      description: row.querySelector('textarea')?.value.trim() || ''
-    })).filter(item => item.key || item.description);
-    const typeDetails = [...form.querySelectorAll('#product-type-fields [data-product-detail-key]')]
-      .filter(control => control.type !== 'radio' || control.checked)
-      .map(control => ({ key: control.dataset.productDetailKey, description: control.value.trim() }))
-      .filter(item => item.description);
-
-    let productId = null;
-    const uploadedPaths = [];
-    try {
-      const title = value('#product-step-add [placeholder="Title"]');
-      const seriesCode = value('#series-select');
-      const catalogueNumber = value('#product-step-add [placeholder="Catalogue Number"]');
-      const categoryName = value('[aria-label="Category"]');
-      let categoryId = null;
-      const categorySlug = categoryName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      const { data: existingCategory, error: categoryLookupError } = await supabase.from('categories').select('id').eq('name', categoryName).maybeSingle();
-      if (categoryLookupError) throw categoryLookupError;
-      if (existingCategory) categoryId = existingCategory.id;
-      else {
-        const { data: newCategory, error: categoryInsertError } = await supabase.from('categories')
-          .insert({ name: categoryName, slug: categorySlug }).select('id').single();
-        if (categoryInsertError) throw categoryInsertError;
-        categoryId = newCategory.id;
+  window.renderAdminLookup = async key => {
+    const isArtists = key === 'artists';
+    const title = isArtists ? 'Artists' : 'Series';
+    const table = isArtists ? 'artists' : 'catalog_series';
+    contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>${title}</h2><button id="lookup-add" class="section-action" type="button">ADD ${isArtists ? 'ARTIST' : 'SERIES'}</button></div><div class="table-wrap"><table><thead><tr>${(isArtists ? ['ID','Name','Action'] : ['ID','Series Name','Copies Available','Copies Sold','Latest Copy ID','Action']).map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody><tr><td colspan="6">Loading ${title.toLowerCase()}…</td></tr></tbody></table></div></section>`;
+    const body = contentRoot.querySelector('tbody');
+    const load = async () => {
+      const { data, error } = await supabase.from(table).select('*').order(isArtists ? 'name' : 'code');
+      if (error) { body.innerHTML = `<tr><td colspan="5">${error.message}</td></tr>`; return; }
+      let seriesProducts = [];
+      if (!isArtists) {
+        const productsResult = await supabase.from('products').select('catalog_series_id,stock_quantity,sold_quantity,product_code,admin_product_number,created_at');
+        if (productsResult.error) { body.innerHTML = `<tr><td colspan="6">${productsResult.error.message}</td></tr>`; return; }
+        seriesProducts = productsResult.data || [];
       }
-
-      const { data: existingSeries, error: seriesLookupError } = await supabase.from('catalog_series').select('id').eq('code', seriesCode).maybeSingle();
-      if (seriesLookupError) throw seriesLookupError;
-      let seriesId = existingSeries?.id;
-      if (!seriesId) {
-        const { data: newSeries, error: seriesInsertError } = await supabase.from('catalog_series')
-          .insert({ code: seriesCode, name: seriesCode }).select('id').single();
-        if (seriesInsertError) throw seriesInsertError;
-        seriesId = newSeries.id;
-      }
-
-      const imageUrls = [];
-      for (const [index, file] of selectedImages.entries()) {
-        const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]/g, '-');
-        const storagePath = `products/${Date.now()}-${index}-${safeName}`;
-        const imageType = file.type.startsWith('image/') ? file.type : ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp', tif: 'image/tiff', tiff: 'image/tiff' }[safeName.split('.').pop()] || 'application/octet-stream');
-        const { error: uploadError } = await supabase.storage.from('product-images').upload(storagePath, file, {
-          cacheControl: '3600', upsert: false, contentType: imageType
-        });
-        if (uploadError) throw uploadError;
-        uploadedPaths.push(storagePath);
-        imageUrls.push(supabase.storage.from('product-images').getPublicUrl(storagePath).data.publicUrl);
-      }
-
-      const artists = peopleValues('Artists');
-      const slugBase = title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      const numericSerial = /^\d+$/.test(catalogueNumber) ? Number(catalogueNumber) : null;
-      const payload = {
-        product_code: `${seriesCode}${catalogueNumber}`,
-        catalog_series_id: seriesId,
-        serial_number: numericSerial,
-        title,
-        slug: `${slugBase}-${Date.now().toString(36)}`,
-        artist: artists[0] || null,
-        record_label: value('#product-step-add [placeholder="Label"]') || null,
-        release_year: value('#product-step-add [placeholder="Year"]') ? Number(value('#product-step-add [placeholder="Year"]')) : null,
-        format: value('[aria-label="Product Type"]'),
-        category_id: categoryId,
-        description: value('#product-step-add textarea.description') || null,
-        price: Number(value('[aria-label="Selling Price"]')),
-        compare_at_price: Number(value('[aria-label="MRP"]') || 0),
-        currency: 'INR',
-        stock_quantity: Number(value('#quantity-available') || 0),
-        status: value('[aria-label="Status"]').toLowerCase(),
-        cover_image_url: imageUrls[0] || null,
-        condition_type: value('#condition-type'),
-        condition_of_cover: value('#condition-cover') || null,
-        condition_of_record: value('#condition-record') || null,
-        max_quantity: Number(labelValue('Max Quantity') || 0),
-        free_courier_charge: Boolean(form.querySelector('.toggle-input')?.checked),
-        artists,
-        lyricists: peopleValues('lyricists'),
-        music_directors: peopleValues('Music Directors'),
-        country: value('#product-step-add [placeholder="Country"]'),
-        language: value('#language-search'),
-        product_tag: form.querySelector('[name="product-tag"]:checked')?.value || null,
-        product_details: [...productDetails, ...typeDetails],
-        media_count: Number(form.querySelector('#media-count-input').value),
-        media
-      };
-
-      const { data: savedProduct, error: productError } = await supabase.from('products').insert(payload).select('id').single();
-      if (productError) throw productError;
-      productId = savedProduct.id;
-      const imageRows = imageUrls.map((url, index) => ({
-        product_id: productId,
-        image_url: url,
-        alt_text: `${title} image ${index + 1}`,
-        display_order: index
+      body.innerHTML = data.length ? data.map(row => isArtists
+        ? `<tr><td>${esc(row.id.slice(0,8))}</td><td>${esc(row.name)}</td><td><button class="row-danger" type="button" data-id="${row.id}">DELETE</button></td></tr>`
+        : (() => { const copies=seriesProducts.filter(product=>product.catalog_series_id===row.id); const latest=[...copies].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0]; return `<tr><td>${esc(row.id.slice(0,8))}</td><td>${esc(row.code)}</td><td>${copies.reduce((sum,item)=>sum+Number(item.stock_quantity||0),0)}</td><td>${copies.reduce((sum,item)=>sum+Number(item.sold_quantity||0),0)}</td><td>${esc(latest?.product_code || latest?.admin_product_number || '—')}</td><td><button class="row-danger" type="button" data-id="${row.id}">DELETE</button></td></tr>`; })()).join('') : `<tr><td colspan="6">No ${title.toLowerCase()} have been added yet.</td></tr>`;
+      body.querySelectorAll('.row-danger').forEach(button => button.addEventListener('click', async () => {
+        const row = data.find(item => item.id === button.dataset.id);
+        if (!row || !window.confirm(`Delete ${isArtists ? 'artist' : 'series'} “${isArtists ? row.name : row.code}”?`)) return;
+        const { error: deleteError } = await supabase.from(table).delete().eq('id', row.id);
+        if (deleteError) window.alert(deleteError.message); else load();
       }));
-      const { error: imageRowsError } = await supabase.from('product_images').insert(imageRows);
-      if (imageRowsError) throw imageRowsError;
-
-      await loadProducts();
-      window.panchamUnsaved = false;
-      window.alert('Product added Successfully');
-      location.assign(`/update-product.html?id=${encodeURIComponent(productId)}`);
-    } catch (error) {
-      if (productId) {
-        await supabase.from('product_images').delete().eq('product_id', productId);
-        await supabase.from('products').delete().eq('id', productId);
+    };
+    contentRoot.querySelector('#lookup-add').addEventListener('click', async () => {
+      if (isArtists) {
+        const name = window.prompt('Artist name');
+        if (!name?.trim()) return;
+        if ([...name.trim()].filter(ch => /\p{L}/u.test(ch)).length < 3) return window.alert('Artist names must contain at least 3 letters.');
+        const { error } = await supabase.from('artists').upsert({ name: name.trim() }, { onConflict: 'name', ignoreDuplicates: true });
+        if (error) window.alert(error.message); else load();
+      } else {
+        const code = window.prompt('Series code (for example PRO)');
+        if (!code?.trim()) return;
+        const { error } = await supabase.from('catalog_series').insert({ code: code.trim().toUpperCase(), name: code.trim().toUpperCase(), is_active: true });
+        if (error) window.alert(error.message); else load();
       }
-      if (uploadedPaths.length) await supabase.storage.from('product-images').remove(uploadedPaths);
-      setSaveStatus(form, error.message || 'Could not save the product.', true);
-      submitButton.disabled = false;
-    }
-  }, true);
+    });
+    load();
+  };
 
-  function setSaveStatus(form, message, isError = false) {
-    let status = form.querySelector('#supabase-product-save-status');
-    if (!status) {
-      status = document.createElement('p');
-      status.id = 'supabase-product-save-status';
-      status.setAttribute('role', 'status');
-      status.className = 'save-note';
-      const buttons = form.querySelector('.form-submit');
-      (buttons || form).before(status);
-    }
-    status.textContent = message;
-    status.style.color = isError ? '#b42318' : '#24693a';
-  }
+  window.renderAdminUsers = async () => {
+    contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>Users</h2><button id="export-users" class="section-action" type="button">EXPORT</button></div><div class="table-wrap"><table><thead><tr><th>User ID</th><th>Name</th><th>Phone No</th><th>Registration Date / Time</th></tr></thead><tbody><tr><td colspan="4">Loading users…</td></tr></tbody></table></div></section>`;
+    const body = contentRoot.querySelector('tbody');
+    const { data, error } = await supabase.from('customers').select('id,full_name,phone,created_at').order('created_at', { ascending: false });
+    if (error) { body.innerHTML = `<tr><td colspan="4">${error.message}</td></tr>`; return; }
+    body.innerHTML = data.length ? data.map(row => `<tr><td>${esc(row.id.slice(0,8))}</td><td>${esc(row.full_name)}</td><td>${esc(row.phone || '—')}</td><td>${new Date(row.created_at).toLocaleString('en-IN')}</td></tr>`).join('') : '<tr><td colspan="4">No customer accounts have been registered yet.</td></tr>';
+    document.getElementById('export-users').addEventListener('click', () => {
+      const csv = [['User ID','Name','Phone','Registered'], ...data.map(r => [r.id,r.full_name,r.phone || '',r.created_at])].map(row => row.map(v => `"${String(v).replaceAll('"','""')}"`).join(',')).join('\r\n');
+      const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); link.download = 'pancham-users.csv'; link.click(); URL.revokeObjectURL(link.href);
+    });
+  };
+
+  window.renderAdminTestimonials = async () => {
+    contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>Testimonials</h2></div><div class="table-wrap"><table><thead><tr><th>Name</th><th>Rating</th><th>Review</th><th>Status</th><th>Action</th></tr></thead><tbody><tr><td colspan="5">Loading testimonials…</td></tr></tbody></table></div></section>`;
+    const body = contentRoot.querySelector('tbody');
+    const load = async () => {
+      const { data, error } = await supabase.from('testimonials').select('*').order('created_at', { ascending: false });
+      if (error) { body.innerHTML = `<tr><td colspan="5">${error.message}</td></tr>`; return; }
+      body.innerHTML = data.length ? data.map(row => `<tr><td>${esc(row.display_name)}</td><td>${'★'.repeat(row.rating)}</td><td>${esc(row.message)}</td><td><span class="${row.status === 'approved' ? 'active-pill' : 'inactive-pill'}">${row.status.toUpperCase()}</span></td><td><button class="section-action" data-status="approved" data-id="${row.id}">APPROVE</button> <button class="row-danger" data-status="rejected" data-id="${row.id}">REJECT</button></td></tr>`).join('') : '<tr><td colspan="5">No customer testimonials have been submitted.</td></tr>';
+      body.querySelectorAll('[data-id]').forEach(button => button.addEventListener('click', async () => {
+        const { error: updateError } = await supabase.from('testimonials').update({ status: button.dataset.status }).eq('id', button.dataset.id);
+        if (updateError) window.alert(updateError.message); else load();
+      }));
+    };
+    load();
+  };
 
   function isAdmin(userId) {
     return supabase.from('admin_users').select('user_id').eq('user_id', userId).maybeSingle()
       .then(({ data, error }) => { if (error) throw error; return Boolean(data); });
   }
 
-  async function enterDashboard(user, displayName = 'Admin') {
-    let admin = false;
-    if (user && supabase) {
-      try { admin = await isAdmin(user.id); } catch (error) { console.warn('Admin access check failed:', error.message); }
-      if (!admin) await supabase.auth.signOut();
+  async function enterDashboard(user) {
+    currentUser = user;
+    const admin = await isAdmin(user.id);
+    if (!admin) {
+      await supabase.auth.signOut();
+      currentUser = null;
+      showLogin('This account is not on the admin list yet. Follow README-local-setup.md to grant admin access in Supabase.');
+      return;
     }
-    currentUser = admin ? user : null;
-    const userChip = document.querySelector('.user-chip');
-    if (userChip) userChip.textContent = `${displayName}${admin ? '' : ' · Preview'}`;
     login.classList.add('hidden');
     dashboard.classList.remove('hidden');
-    let note = document.getElementById('admin-access-note');
-    if (admin) note?.remove();
-    else {
-      if (!note) {
-        note = document.createElement('p');
-        note.id = 'admin-access-note';
-        note.style.cssText = 'margin:0 0 18px;padding:12px 16px;border-radius:8px;font-size:13px;line-height:1.5;background:#fff4d6;color:#725200';
-        contentRoot.before(note);
-      }
-      note.textContent = 'Preview access is open. Sign in with an approved Supabase admin account to save product changes.';
-    }
-    try { await loadProducts(); }
-    catch (error) {
-      contentRoot.innerHTML = `<section class="empty-state"><h2>Supabase catalog unavailable</h2><p>${String(error.message || 'Check your connection.').replace(/[&<>"']/g, '')}</p></section>`;
-    }
+    try { await loadProducts(false); selectSection('dashboard'); }
+    catch (error) { showLogin(`Could not load products: ${error.message}`); }
   }
 
   showLogin();
+  const sidebar = document.querySelector('.sidebar');
+  if (sidebar && !sidebar.querySelector('.sidebar-resizer')) {
+    const resizer = document.createElement('div'); resizer.className = 'sidebar-resizer'; resizer.setAttribute('role', 'separator'); resizer.setAttribute('aria-label', 'Resize sidebar'); resizer.tabIndex = 0; sidebar.append(resizer);
+    const applyWidth = width => { const value = Math.max(205, Math.min(420, width)); sidebar.style.setProperty('--admin-sidebar-width', `${value}px`); localStorage.setItem('pancham-admin-sidebar-width', String(value)); };
+    applyWidth(Number(localStorage.getItem('pancham-admin-sidebar-width')) || 313);
+    resizer.addEventListener('pointerdown', event => { event.preventDefault(); resizer.classList.add('dragging'); resizer.setPointerCapture(event.pointerId); });
+    resizer.addEventListener('pointermove', event => { if (resizer.hasPointerCapture(event.pointerId)) applyWidth(event.clientX); });
+    const finishResize = event => { if (resizer.hasPointerCapture(event.pointerId)) resizer.releasePointerCapture(event.pointerId); resizer.classList.remove('dragging'); };
+    resizer.addEventListener('pointerup', finishResize); resizer.addEventListener('pointercancel', finishResize);
+  }
+  if (!supabase) {
+    showLogin('Supabase could not be reached. Check your internet connection and reload.');
+    return;
+  }
   form.addEventListener('submit', async event => {
     event.preventDefault();
     event.stopImmediatePropagation();
-    const name = document.getElementById('email').value.trim() || 'Admin';
-    const credential = document.getElementById('email').value.trim();
-    const password = document.getElementById('password').value;
-    let user = null;
-    if (supabase && credential.includes('@') && password) {
-      const { data, error } = await supabase.auth.signInWithPassword({ email: credential, password });
-      if (!error) user = data.user;
-    }
-    await enterDashboard(user, name);
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    showLogin('Signing in…');
+    const adminName = document.getElementById('admin-name').value.trim();
+    const email = adminName.includes('@') ? adminName : `${adminName.toLowerCase().replace(/\s+/g, '.')}@panchamrecords.com`;
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password: document.getElementById('password').value });
+    button.disabled = false;
+    if (error) return showLogin(error.message);
+    try { await enterDashboard(data.user); }
+    catch (failure) { showLogin(failure.message || 'Could not verify admin access.'); }
   }, true);
 
   document.getElementById('sign-out').addEventListener('click', async () => {
@@ -414,15 +484,13 @@
     showLogin();
   }, true);
 
-  if (supabase) {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session?.user) enterDashboard(data.session.user, 'Admin').catch(error => console.error(error));
-    });
-    supabase.channel('pancham-admin-catalog')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
-        if (!currentUser) return;
-        loadProducts().catch(error => console.error('Catalog refresh failed:', error.message));
-      })
-      .subscribe();
-  }
+  supabase.auth.getSession().then(({ data }) => {
+    if (data.session?.user) enterDashboard(data.session.user).catch(error => showLogin(error.message));
+  });
+  supabase.channel('pancham-admin-catalog')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
+      if (!currentUser) return;
+      loadProducts().catch(error => console.error('Catalog refresh failed:', error.message));
+    })
+    .subscribe();
 })();
