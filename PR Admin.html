@@ -168,6 +168,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .pink-button { display:block; margin:16px 0 0 auto; border:0; border-radius:8px; padding:14px 24px; color:#fff; background:#ed1761; font-weight:800; }
 .file-label { display:grid; gap:12px; color:#687895; }
 .form-submit { display:flex; justify-content:flex-end; }
+#product-step-add .form-submit { margin-top:28px; }
 .sidebar { position:sticky; top:0; height:100vh; min-height:0; }
 .sidebar-nav { padding:12px 0; gap:1px; flex:1; align-content:space-evenly; }
 .nav-item { padding-top:clamp(8px,1.5vh,14px); padding-bottom:clamp(8px,1.5vh,14px); font-size:clamp(12px,1.1vw,15px); }
@@ -397,12 +398,13 @@ function renderAddProduct() {
     ${["Artists","lyricists","Music Directors"].map((role,i)=>`<div class="search-select" data-role="${role}"><input class="wide-select person-search" placeholder="Select ${role}" autocomplete="off"><div class="select-menu hidden"></div><div class="selected-chips"></div></div>`).join("")}
     <input class="wide-select" placeholder="Country" required><div class="tag-layout"><div class="language-select"><input id="language-search" placeholder="Language" autocomplete="off" required><div id="language-menu" class="select-menu hidden">${["Hindi","English","Marathi","Urdu","Punjabi","Bengali","Tamil","Telugu","Malayalam","Others"].map(x=>`<button type="button" data-language="${x}">${x}</button>`).join("")}</div></div><div class="tag-options">${["Exclusive","Prebooking","Bestseller","Premium","Rare","Coming Soon","Latest Releases","On Discount","Combo"].map(t=>`<label><input type="radio" name="product-tag" value="${t}"> ${t}</label>`).join("")}</div></div>
     <section class="detail-section"><h3>Details</h3><div id="detail-list"><div class="detail-row"><button type="button" class="remove-detail" aria-label="Remove detail">×</button><input placeholder="Key"><textarea placeholder="Description"></textarea></div></div><button id="add-detail" type="button" class="pink-button">ADD DETAIL</button></section>
-    <label class="file-label">Product Images<input id="product-images" type="file" accept="image/*" multiple><span class="image-help">Choose up to 10 images. Reorder them with the arrows.</span><div id="image-preview-list" class="image-preview-list"></div></label>
+    <label class="file-label">Product Images<input id="product-images" type="file" accept="image/*" multiple><span class="image-help">Choose up to 10 images. They upload in the order selected; the first image is the cover.</span><div id="image-preview-list" class="image-preview-list"></div></label>
     <h3 class="subsection-title">Cassetes</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Action</th></tr></thead><tbody></tbody></table><div class="table-footer">Rows per page: &nbsp; <strong>100</strong><span>0–0 of 0</span></div></div>
     <h3 class="subsection-title">Product Catalogue</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Series ID</th><th>Catalogue ID</th><th>Status</th><th>Invoice ID</th></tr></thead><tbody></tbody></table><div class="table-footer">Rows per page: &nbsp; <strong>100</strong><span>0–0 of 0</span></div></div>
-    <div class="form-submit"><button id="continue-to-media" class="section-action solid compact-action" type="button" disabled>CREATE PRODUCT</button></div>
+    <div class="form-submit"><button id="continue-to-media" class="section-action solid compact-action" type="button">CONTINUE TO MEDIA</button></div>
   </section></div><section id="product-step-media" class="product-stage hidden"><section class="panel media-panel"><div class="panel-header"><h2>Media</h2><button id="media-update" class="section-action" type="button">UPDATE</button></div><div id="media-count-summary" class="media-count-summary"></div><div id="media-groups" class="media-groups"></div><div class="form-submit"><button class="section-action solid compact-action" type="submit" disabled>CREATE</button></div></section></section></form></div></section></div>`);
   const form=document.querySelector("#product-form");
+  const showAddProductMessage=(target,message,isError=false)=>{let note=target.querySelector("#supabase-product-save-status");if(!note){note=document.createElement("p");note.id="supabase-product-save-status";note.setAttribute("role","status");note.style.cssText="margin:16px 0;padding:12px 14px;border-radius:7px;background:#fff5dc;font-size:13px;line-height:1.45";const buttons=target.querySelector(".form-submit");(buttons||target).before(note);}note.textContent=message;note.style.color=isError?"#b42318":"#24693a";note.hidden=!message;};
   const conditionType=document.querySelector("#condition-type");
   const conditionFields=[document.querySelector("#condition-cover"),document.querySelector("#condition-record")];
   const mediaStepButton=document.querySelector('[data-step-target="media"]');
@@ -424,11 +426,13 @@ function renderAddProduct() {
   };
   document.querySelector("#continue-to-media").addEventListener("click",()=>{
     updateCreateEnabled();
-    if(!form.checkValidity()) { form.reportValidity(); return; }
-    const mediaAnswer=window.prompt("Enter Media Count");
+    if(!form.checkValidity()) { form.reportValidity(); showAddProductMessage(form,"Please complete the required product fields and choose at least one person for each credit field.",true); return; }
+    if(!selectedImages.length) { showAddProductMessage(form,"Add at least one product image before continuing.",true); imageInput.focus(); return; }
+    const mediaAnswer=window.prompt("Enter the number of records/media sections to add (1–50):","1");
     if(mediaAnswer===null)return;
     const count=Number(mediaAnswer.trim());
-    if(!Number.isInteger(count)||count<1||count>50){window.alert("Enter a whole number from 1 to 50.");return;}
+    if(!Number.isInteger(count)||count<1||count>50){showAddProductMessage(form,"Enter a whole number from 1 to 50 for the media count.",true);return;}
+    showAddProductMessage(form,"");
     buildMediaSections(count);
   });
   document.querySelectorAll(".product-step-indicator").forEach(button=>button.addEventListener("click",()=>{if(button.dataset.stepTarget==="media"&&mediaCount===0)return;setProductStep(button.dataset.stepTarget);}));
@@ -460,14 +464,15 @@ function renderAddProduct() {
   });
   const langInput=document.querySelector("#language-search"), langMenu=document.querySelector("#language-menu"); langInput.addEventListener("focus",()=>langMenu.classList.remove("hidden")); langInput.addEventListener("input",()=>{const q=langInput.value.toLowerCase();langMenu.querySelectorAll("button").forEach(b=>b.hidden=!b.dataset.language.toLowerCase().includes(q));langMenu.classList.remove("hidden");});langMenu.addEventListener("click",e=>{if(e.target.dataset.language){langInput.value=e.target.dataset.language;langMenu.classList.add("hidden");}});
   let selectedImages=[]; const imageInput=document.querySelector("#product-images"), preview=document.querySelector("#image-preview-list");
-  const drawImages=()=>{window.panchamSelectedProductImages=selectedImages;preview.innerHTML=selectedImages.map((file,i)=>`<div class="image-preview-card"><img src="${URL.createObjectURL(file)}" alt="Selected product image ${i+1}"><div class="image-controls"><button type="button" data-move="-1" data-index="${i}" aria-label="Move image left" ${i===0?"disabled":""}>‹</button><span>${i+1}</span><button type="button" data-move="1" data-index="${i}" aria-label="Move image right" ${i===selectedImages.length-1?"disabled":""}>›</button><button type="button" class="remove-image" data-remove="${i}" aria-label="Remove image" title="Delete image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v5m4-5v5"/></svg></button></div></div>`).join("");updateCreateEnabled();};
-  imageInput.addEventListener("change",()=>{const incoming=[...imageInput.files].filter(f=>f.type.startsWith("image/"));selectedImages=[...selectedImages,...incoming].slice(0,10);imageInput.value="";drawImages();});
-  preview.addEventListener("click",e=>{const control=e.target.closest("button");if(!control)return;const rm=control.dataset.remove;if(rm!==undefined){selectedImages.splice(Number(rm),1);drawImages();return;}const idx=Number(control.dataset.index),move=Number(control.dataset.move);if(control.dataset.move&&selectedImages[idx+move]){[selectedImages[idx],selectedImages[idx+move]]=[selectedImages[idx+move],selectedImages[idx]];drawImages();}});
+  const drawImages=()=>{window.panchamSelectedProductImages=selectedImages;preview.innerHTML=selectedImages.map((file,i)=>`<div class="image-preview-card"><img src="${URL.createObjectURL(file)}" alt="Selected product image ${i+1}"><div class="image-controls"><span>${i+1}</span><button type="button" class="remove-image" data-remove="${i}" aria-label="Remove image" title="Delete image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v5m4-5v5"/></svg></button></div></div>`).join("");updateCreateEnabled();};
+  imageInput.addEventListener("change",()=>{const incoming=[...imageInput.files].filter(f=>f.type.startsWith("image/"));const room=Math.max(0,10-selectedImages.length);if(!incoming.length){showAddProductMessage(form,"Choose image files in a supported format.",true);}else if(incoming.length>room){showAddProductMessage(form,`Only ${room} more image${room===1?" is":"s are"} allowed. The first 10 selected images are kept in selection order.`,true);}else{showAddProductMessage(form,"");}selectedImages=[...selectedImages,...incoming].slice(0,10);imageInput.value="";drawImages();});
+  preview.addEventListener("click",e=>{const control=e.target.closest("button.remove-image");if(!control)return;selectedImages.splice(Number(control.dataset.remove),1);drawImages();});
   document.querySelector("#quantity-available").addEventListener("input",e=>{const qty=Number(e.target.value);const stock=document.querySelector("#stock-state");stock.textContent=qty<=0?"Out of Stock":qty<5?"Low Stock":"In Stock";stock.classList.toggle("in-stock",qty>=5);stock.classList.toggle("low-stock",qty>0&&qty<5);});
   function updateCreateEnabled(){
     const peopleValid=[...form.querySelectorAll(".search-select")].every(box=>{const input=box.querySelector(".person-search"),hasSelection=box.querySelector(".selected-chips").children.length>0;input.setCustomValidity(hasSelection?"":"Select at least one name.");return hasSelection;});
-    const valid=form.checkValidity()&&selectedImages.length>0&&peopleValid;
-    form.querySelectorAll(".form-submit button").forEach(button=>button.disabled=!valid);
+    document.querySelector("#continue-to-media").disabled=false;
+    const valid=form.checkValidity()&&selectedImages.length>0&&peopleValid&&mediaCount>0;
+    document.querySelector("#product-step-media .form-submit button[type=submit]").disabled=!valid;
   }
   form.addEventListener("input",updateCreateEnabled);form.addEventListener("change",updateCreateEnabled);
   form.addEventListener("submit", e => {

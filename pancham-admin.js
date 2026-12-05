@@ -156,6 +156,7 @@
     }
     if (!form.checkValidity()) {
       form.reportValidity();
+      setSaveStatus(form, 'Please complete all required product fields before saving.', true);
       return;
     }
     const selectedImages = window.panchamSelectedProductImages || [];
