@@ -116,7 +116,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .product-step-indicator.active { color:#267de2; }
 .product-step-indicator.active span { border-color:#267de2; background:#267de2; color:#fff; }
 .product-step-indicator:disabled { cursor:default; opacity:.72; }
-.product-stepper > i { flex:1; height:1px; background:#dfe3ea; }
+.product-stepper > i { flex:0 1 52%; max-width:620px; height:1px; background:#dfe3ea; }
 .product-modal-scroll { flex:1; min-height:0; overflow:auto; padding:20px; background:var(--canvas); }
 .product-modal-scroll .product-form { padding:0; }
 .product-stage { min-width:0; }
@@ -156,10 +156,10 @@ tbody tr:last-child td { border-bottom: 0; }
 .floating-field { color:#7c879c; font-size:13px; }
 .floating-field input { display:block; margin-top:5px; height:44px; }
 .stock-pill { align-self:center; justify-self:start; color:white; background:#f04442; border-radius:20px; padding:7px 12px; font-size:13px; font-weight:700; }
-.switch-line { display:flex; gap:14px; align-items:center; color:#79839b; font-weight:700; }
+.switch-line { display:flex; gap:14px; align-items:center; min-height:40px; margin:16px 0 22px; color:#79839b; font-weight:700; }
 .switch-line input,.tag-options input { accent-color:#2d86e8; }
 .wide-select { width:100%; }
-.tag-layout { display:grid; grid-template-columns:minmax(220px,.7fr) 1.5fr; gap:24px; align-items:start; }
+.tag-layout { display:grid; grid-template-columns:minmax(220px,.7fr) 1.5fr; gap:24px; align-items:start; margin-top:22px; }
 .tag-options { display:flex; gap:14px 22px; flex-wrap:wrap; color:#263f63; font-weight:700; }
 .detail-section h3,.subsection-title { color:#345175; font-size:16px; }
 .detail-row { position:relative; display:grid; grid-template-columns:minmax(220px,.7fr) 1.5fr; gap:18px; border:1px solid #d7dbe2; border-radius:9px; padding:40px 18px 18px; margin:14px 0; }
@@ -284,6 +284,8 @@ th { position:relative; }
   .panel-header { align-items: flex-start; }
   .section-action { white-space: normal; }
 }
+  .brand-block .record-mark { display:block; width:38px; height:38px; flex:none; padding:5px; border-radius:50%; background:#f4f0e8; object-fit:contain; box-shadow:0 1px 3px #0005; }
+  .brand-block .record-mark::after { display:none; }
 </style>
   </head>
   <body>
@@ -304,7 +306,7 @@ th { position:relative; }
       <section id="dashboard-view" class="dashboard-view hidden" aria-label="Admin dashboard">
         <aside class="sidebar">
           <div class="brand-block">
-            <div class="record-mark" aria-hidden="true"><span></span></div>
+            <img class="record-mark" src="/assets/pancham-records-mark.png" alt="">
             <div class="brand-name">Pancham Records</div>
           </div>
           <nav id="sidebar-nav" class="sidebar-nav" aria-label="Dashboard sections"></nav>
