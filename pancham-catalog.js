@@ -39,7 +39,7 @@
       ].map(escapeHtml).join(' · ');
       const detailText = Array.isArray(product.product_details) ? product.product_details.map(item => `${item.key}: ${item.description}`).filter(item => item !== ': ').map(escapeHtml).join(' · ') : '';
       const mediaText = Array.isArray(product.media) ? product.media.map(item => `${item.title || 'Media'}${item.songs?.length ? ` (${item.songs.length} tracks)` : ''}`).map(escapeHtml).join(' · ') : '';
-      return `<article class="product-card" data-search="${escapeHtml(`${product.title} ${credits.join(' ')} ${product.categories?.name || ''}`.toLowerCase())}"><div class="cover-frame"><div class="cover-art n1">${image}</div></div>${product.is_featured ? '<span class="sale-tag">Featured</span>' : ''}${product.product_tag ? `<span class="sale-tag">${escapeHtml(product.product_tag)}</span>` : ''}<h3 class="product-name">${title}${artist ? ` — ${artist}` : ''}</h3><a class="view-record" href="/record-details.html?id=${encodeURIComponent(product.id)}">View record details <span>→</span></a>${productInfo ? `<div class="product-grade">${productInfo}</div>` : ''}${extraCredits ? `<div class="product-grade">${extraCredits}</div>` : ''}${description ? `<div class="product-grade">${description}</div>` : ''}${detailText ? `<div class="product-grade">${detailText}</div>` : ''}${mediaText ? `<div class="product-grade">${mediaText}</div>` : ''}${conditions ? `<div class="product-grade">${conditions}</div>` : ''}<div class="stock">${Number(product.stock_quantity || 0) > 0 ? `In stock (${Number(product.stock_quantity)})` : 'Out of stock'}</div><div class="product-meta"><div class="price">${compareAt > price ? `<del style="font-size:12px;color:#777;font-weight:400">${formatPrice(compareAt)}</del> ` : ''}${formatPrice(price)} <small>incl. tax</small></div><div class="reviews">${escapeHtml(product.format || 'Vinyl Record')}${Number(product.media_count) ? ` · ${Number(product.media_count)} records` : ''}</div></div><button class="add-cart" data-db-product="${escapeHtml(product.id)}" data-name="${title}" data-price="${price}" ${Number(product.stock_quantity || 0) < 1 ? 'disabled' : ''}>Add to cart</button></article>`;
+      return `<article class="product-card" data-product-id="${escapeHtml(product.id)}" data-search="${escapeHtml(`${product.title} ${credits.join(' ')} ${product.categories?.name || ''}`.toLowerCase())}" tabindex="0" aria-label="Open details for ${title}"><div class="cover-frame"><div class="cover-art n1">${image}</div></div>${product.is_featured ? '<span class="sale-tag">Featured</span>' : ''}${product.product_tag ? `<span class="sale-tag">${escapeHtml(product.product_tag)}</span>` : ''}<h3 class="product-name">${title}${artist ? ` — ${artist}` : ''}</h3><a class="view-record" href="/record-details.html?id=${encodeURIComponent(product.id)}">View record details <span>→</span></a>${productInfo ? `<div class="product-grade">${productInfo}</div>` : ''}${extraCredits ? `<div class="product-grade">${extraCredits}</div>` : ''}${description ? `<div class="product-grade">${description}</div>` : ''}${detailText ? `<div class="product-grade">${detailText}</div>` : ''}${mediaText ? `<div class="product-grade">${mediaText}</div>` : ''}${conditions ? `<div class="product-grade">${conditions}</div>` : ''}<div class="stock">${Number(product.stock_quantity || 0) > 0 ? `In stock (${Number(product.stock_quantity)})` : 'Out of stock'}</div><div class="product-meta"><div class="price">${compareAt > price ? `<del style="font-size:12px;color:#777;font-weight:400">${formatPrice(compareAt)}</del> ` : ''}${formatPrice(price)} <small>incl. tax</small></div><div class="reviews">${escapeHtml(product.format || 'Vinyl Record')}${Number(product.media_count) ? ` · ${Number(product.media_count)} records` : ''}</div></div><button class="add-cart" data-db-product="${escapeHtml(product.id)}" data-name="${title}" data-price="${price}" ${Number(product.stock_quantity || 0) < 1 ? 'disabled' : ''}>Add to cart</button></article>`;
     });
     const markup = cards.length ? cards.join('') : '<p class="catalog-empty">No records are listed yet. Check back soon.</p>';
     grids.forEach(grid => { grid.innerHTML = markup; });
@@ -51,6 +51,11 @@
     .subscribe();
 
   document.addEventListener('click', event => {
+    const card = event.target.closest('.product-card[data-product-id]');
+    if (card && !event.target.closest('a,button,input,select,textarea')) {
+      location.assign(`/record-details.html?id=${encodeURIComponent(card.dataset.productId)}`);
+      return;
+    }
     const button = event.target.closest('button.add-cart[data-db-product]');
     if (!button) return;
     const price = Number(button.dataset.price || 0);
@@ -60,5 +65,11 @@
     else if (window.panchamCart) window.panchamCart.push({ name, price, qty: 1 });
     if (window.panchamRenderCart) window.panchamRenderCart();
     if (window.panchamShowToast) window.panchamShowToast(`${name} added to cart`);
+  });
+  document.addEventListener('keydown', event => {
+    if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.product-card[data-product-id]')) {
+      event.preventDefault();
+      location.assign(`/record-details.html?id=${encodeURIComponent(event.target.dataset.productId)}`);
+    }
   });
 })();
