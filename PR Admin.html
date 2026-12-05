@@ -169,7 +169,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .file-label { display:grid; gap:12px; color:#687895; }
 .form-submit { display:flex; justify-content:flex-end; }
 #product-step-add .form-submit { margin-top:28px; }
-.media-count-control{display:flex;align-items:center;gap:12px;margin-top:22px;color:#65728a}.media-count-control input{width:110px!important;height:44px;padding:10px!important}
+.media-count-control{display:flex;align-items:center;gap:12px;margin-top:22px;color:#65728a}.media-count-control input{width:110px!important;height:44px;padding:10px!important}.media-count-control input:disabled{background:#f0f2f5;color:#8a91a0;cursor:not-allowed}.media-count-hint{display:block;margin:8px 0 0;color:#6b7485;font-size:12px}.media-count-hint.error{color:#b42318}
 .sidebar { position:sticky; top:0; height:100vh; min-height:0; }
 .sidebar-nav { padding:12px 0; gap:1px; flex:1; align-content:space-evenly; }
 .nav-item { padding-top:clamp(8px,1.5vh,14px); padding-bottom:clamp(8px,1.5vh,14px); font-size:clamp(12px,1.1vw,15px); }
@@ -401,7 +401,7 @@ function renderAddProduct() {
     <section class="detail-section"><h3>Details</h3><div id="detail-list"><div class="detail-row"><button type="button" class="remove-detail" aria-label="Remove detail">×</button><input placeholder="Key"><textarea placeholder="Description"></textarea></div></div><button id="add-detail" type="button" class="pink-button">ADD DETAIL</button></section>
     <label class="file-label">Product Images<input id="product-images" type="file" accept="image/*" multiple><span class="image-help">Choose up to 10 images. Use the arrows to set upload order; image 1 is the cover.</span><div id="image-preview-list" class="image-preview-list"></div></label>
     <h3 class="subsection-title">Cassetes</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Action</th></tr></thead><tbody></tbody></table><div class="table-footer">Rows per page: &nbsp; <strong>100</strong><span>0–0 of 0</span></div></div>
-    <h3 class="subsection-title">Product Catalogue</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Series ID</th><th>Catalogue ID</th><th>Status</th><th>Invoice ID</th></tr></thead><tbody></tbody></table><div class="table-footer">Rows per page: &nbsp; <strong>100</strong><span>0–0 of 0</span></div></div><label class="media-count-control" for="media-count-input">Number of media sections<input id="media-count-input" type="number" min="1" max="50" value="1" required></label>
+    <h3 class="subsection-title">Product Catalogue</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Series ID</th><th>Catalogue ID</th><th>Status</th><th>Invoice ID</th></tr></thead><tbody></tbody></table><div class="table-footer">Rows per page: &nbsp; <strong>100</strong><span>0–0 of 0</span></div></div><label class="media-count-control" for="media-count-input">Number of vinyl records (discs)<input id="media-count-input" type="number" min="0" max="50" value="0" disabled required></label><small id="media-count-hint" class="media-count-hint" role="status">Complete required product fields and add at least one image to enable this count.</small>
     <div class="form-submit"><button id="continue-to-media" class="section-action solid compact-action" type="button">CONTINUE TO MEDIA</button></div>
   </section></div><section id="product-step-media" class="product-stage hidden"><section class="panel media-panel"><div class="panel-header"><h2>Media</h2><button id="media-update" class="section-action" type="button">UPDATE</button></div><div id="media-count-summary" class="media-count-summary"></div><div id="media-groups" class="media-groups"></div><div class="form-submit"><button class="section-action solid compact-action" type="submit" disabled>CREATE</button></div></section></section></form></div></section></div>`);
   const form=document.querySelector("#product-form");
@@ -425,14 +425,15 @@ function renderAddProduct() {
     mediaStepButton.disabled=false;
     setProductStep("media");
   };
+  const mediaCountInput=document.querySelector("#media-count-input"),mediaCountHint=document.querySelector("#media-count-hint");
+  const getProductRequirements=()=>{const required=[...form.querySelectorAll("[required]")].filter(field=>field!==mediaCountInput&&!field.disabled);const fieldsValid=required.every(field=>field.checkValidity());return {fieldsValid,imagesValid:selectedImages.length>0,valid:fieldsValid&&selectedImages.length>0};};
   document.querySelector("#continue-to-media").addEventListener("click",()=>{
-    updateCreateEnabled();
-    if(!form.checkValidity()) { form.reportValidity(); showAddProductMessage(form,"Please complete all required fields before continuing.",true); return; }
-    if(!selectedImages.length) { showAddProductMessage(form,"Add at least one product image before continuing.",true); imageInput.focus(); return; }
-    const count=Number(document.querySelector("#media-count-input").value);
-    if(!Number.isInteger(count)||count<1||count>50){showAddProductMessage(form,"Enter a whole number from 1 to 50 for the media count.",true);return;}
-    showAddProductMessage(form,"");
-    buildMediaSections(count);
+    updateCreateEnabled();const requirements=getProductRequirements();
+    if(!requirements.fieldsValid){form.reportValidity();showAddProductMessage(form,"Please complete all required product fields before continuing.",true);return;}
+    if(!requirements.imagesValid){showAddProductMessage(form,"Add at least one product image before continuing.",true);imageInput.focus();return;}
+    const count=Number(mediaCountInput.value);
+    if(!Number.isInteger(count)||count<1||count>50){showAddProductMessage(form,"Enter at least 1 vinyl record (up to 50) before continuing.",true);mediaCountInput.focus();return;}
+    mediaCount=count;showAddProductMessage(form,"");buildMediaSections(count);updateCreateEnabled();
   });
   document.querySelectorAll(".product-step-indicator").forEach(button=>button.addEventListener("click",()=>{if(button.dataset.stepTarget==="media"&&mediaCount===0)return;setProductStep(button.dataset.stepTarget);}));
   document.querySelector("#close-product-modal").addEventListener("click",()=>{
@@ -464,15 +465,21 @@ function renderAddProduct() {
   const langInput=document.querySelector("#language-search"), langMenu=document.querySelector("#language-menu"); langInput.addEventListener("focus",()=>langMenu.classList.remove("hidden")); langInput.addEventListener("input",()=>{const q=langInput.value.toLowerCase();langMenu.querySelectorAll("button").forEach(b=>b.hidden=!b.dataset.language.toLowerCase().includes(q));langMenu.classList.remove("hidden");});langMenu.addEventListener("click",e=>{if(e.target.dataset.language){langInput.value=e.target.dataset.language;langMenu.classList.add("hidden");}});
   let selectedImages=[]; const imageInput=document.querySelector("#product-images"), preview=document.querySelector("#image-preview-list");
   const drawImages=()=>{window.panchamSelectedProductImages=selectedImages;preview.innerHTML=selectedImages.map((file,i)=>`<div class="image-preview-card"><img src="${URL.createObjectURL(file)}" alt="Selected product image ${i+1}"><div class="image-controls"><button type="button" data-move="-1" data-index="${i}" aria-label="Move image earlier" ${i===0?"disabled":""}>‹</button><span>${i+1}</span><button type="button" data-move="1" data-index="${i}" aria-label="Move image later" ${i===selectedImages.length-1?"disabled":""}>›</button><button type="button" class="remove-image" data-remove="${i}" aria-label="Remove image" title="Delete image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v5m4-5v5"/></svg></button></div></div>`).join("");updateCreateEnabled();};
+  imageInput.addEventListener("change",()=>{const files=[...imageInput.files],isImage=file=>file.type.startsWith("image/")||/\.(png|jpe?g|gif|webp|avif|bmp|tif?f)$/i.test(file.name),incoming=files.filter(isImage),rejected=files.length-incoming.length,room=Math.max(0,10-selectedImages.length);if(rejected)showAddProductMessage(form,"Some selected files were skipped because they are not supported image files.",true);else if(incoming.length>room)showAddProductMessage(form,`Only ${room} more image${room===1?" is":"s are"} allowed. The first 10 images are kept in their selected order.`,true);else showAddProductMessage(form,"");selectedImages=[...selectedImages,...incoming].slice(0,10);imageInput.value="";drawImages();});
   preview.addEventListener("click",e=>{const control=e.target.closest("button");if(!control)return;if(control.dataset.remove!==undefined){selectedImages.splice(Number(control.dataset.remove),1);drawImages();return;}const idx=Number(control.dataset.index),move=Number(control.dataset.move);if(control.dataset.move&&selectedImages[idx+move]){[selectedImages[idx],selectedImages[idx+move]]=[selectedImages[idx+move],selectedImages[idx]];drawImages();}});
   document.querySelector("#quantity-available").addEventListener("input",e=>{const qty=Number(e.target.value);const stock=document.querySelector("#stock-state");stock.textContent=qty<=0?"Out of Stock":qty<5?"Low Stock":"In Stock";stock.classList.toggle("in-stock",qty>=5);stock.classList.toggle("low-stock",qty>0&&qty<5);});
   function updateCreateEnabled(){
-    [...form.querySelectorAll(".search-select .person-search")].forEach(input=>input.setCustomValidity(""));
-    document.querySelector("#continue-to-media").disabled=false;
-    const valid=form.checkValidity()&&selectedImages.length>0&&mediaCount>0;
-    document.querySelector("#product-step-media .form-submit button[type=submit]").disabled=!valid;
+    const requirements=getProductRequirements();mediaCountInput.disabled=!requirements.valid;
+    if(!requirements.valid)mediaCountInput.value="0";
+    const count=Number(mediaCountInput.value),countValid=Number.isInteger(count)&&count>=1&&count<=50;
+    document.querySelector("#continue-to-media").disabled=!(requirements.valid&&countValid);
+    const createButton=document.querySelector("#product-step-media .form-submit button[type=submit]");
+    if(createButton)createButton.disabled=!(requirements.valid&&countValid&&mediaCount>0);
+    mediaCountHint.classList.toggle("error",requirements.valid&&!countValid);
+    mediaCountHint.textContent=!requirements.fieldsValid?"Complete all required product fields to unlock the vinyl record count.":!requirements.imagesValid?"Add at least one image to unlock the vinyl record count.":!countValid?"Enter 1 or more vinyl records to continue.":"Enter the number of vinyl discs included with this product. The first image is the cover.";
   }
-  form.addEventListener("input",updateCreateEnabled);form.addEventListener("change",updateCreateEnabled);
+  mediaCountInput.addEventListener("input",updateCreateEnabled);form.addEventListener("input",updateCreateEnabled);form.addEventListener("change",updateCreateEnabled);
+  updateCreateEnabled();
   form.addEventListener("submit", e => {
     e.preventDefault();
     updateCreateEnabled();

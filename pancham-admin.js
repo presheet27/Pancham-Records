@@ -230,8 +230,9 @@
       for (const [index, file] of selectedImages.entries()) {
         const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]/g, '-');
         const storagePath = `products/${Date.now()}-${index}-${safeName}`;
+        const imageType = file.type.startsWith('image/') ? file.type : ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp', tif: 'image/tiff', tiff: 'image/tiff' }[safeName.split('.').pop()] || 'application/octet-stream');
         const { error: uploadError } = await supabase.storage.from('product-images').upload(storagePath, file, {
-          cacheControl: '3600', upsert: false, contentType: file.type
+          cacheControl: '3600', upsert: false, contentType: imageType
         });
         if (uploadError) throw uploadError;
         uploadedPaths.push(storagePath);
