@@ -12,6 +12,16 @@
   preownedSection.innerHTML = '<div class="wrap"><div class="section-heading"><h2>Pre-Owned</h2></div><div class="product-grid" id="preownedGrid"></div></div>';
   document.getElementById('new-arrivals')?.after(preownedSection);
 
+  // Dynamic catalog sections start empty so sample content never flashes if the
+  // database is slow or temporarily unavailable.
+  ['#arrivalGrid','#arrivalPageGrid','#preownedGrid'].forEach(selector => {
+    const grid = document.querySelector(selector);
+    if (grid) grid.replaceChildren();
+  });
+  document.querySelectorAll('#genres .genre-grid,#page-shop-by-genre .genre-grid').forEach(grid => grid.replaceChildren());
+  document.querySelector('#sale .sale-list')?.replaceChildren();
+  document.getElementById('sale')?.setAttribute('hidden', '');
+
   function productCard(product) {
     const title = esc(product.title);
     const cover = product.cover_image_url || product.product_images?.[0]?.image_url;
@@ -36,12 +46,45 @@
     document.querySelectorAll('#genres .genre-grid,#page-shop-by-genre .genre-grid').forEach(grid => { grid.innerHTML = markup; grid.classList.add('catalog-loaded'); });
   }
 
+  function renderDiscounts(products) {
+    const section = document.getElementById('sale');
+    const list = section?.querySelector('.sale-list');
+    if (!section || !list) return;
+    const discounted = products.filter(product =>
+      String(product.product_tag || '').toLowerCase() === 'on discount' ||
+      Number(product.compare_at_price || 0) > Number(product.price || 0)
+    );
+    section.hidden = discounted.length === 0;
+    list.innerHTML = discounted.map(product => {
+      const title = esc(product.title);
+      const cover = product.cover_image_url || product.product_images?.[0]?.image_url;
+      const oldPrice = Number(product.compare_at_price || 0) > Number(product.price || 0)
+        ? `<del>${price(product.compare_at_price)}</del>` : '';
+      const condition = [product.condition_of_cover, product.condition_of_record].filter(Boolean).map(esc).join(' · ');
+      return `<article class="sale-row pancham-live-card" tabindex="0" data-product-url="record-details.html?id=${encodeURIComponent(product.id)}" aria-label="Open details for ${title}">
+        <div class="sale-cover"><span class="sale-tag">Sale</span>${cover ? `<img src="${esc(cover)}" alt="${title}" loading="lazy">` : ''}</div>
+        <div class="sale-description"><div class="sale-brand">${esc(product.record_label || 'Pancham Records')}</div><h3 class="sale-title">${title}</h3><div class="product-grade">${condition || esc(product.format || 'Record')}</div><div class="stock">In stock (${Number(product.stock_quantity || 0)})</div></div>
+        <div class="sale-end"><div class="sale-pricing">${oldPrice}<strong>${price(product.price)}</strong></div><button class="add-cart" data-db-product="${esc(product.id)}" data-name="${title}" data-price="${Number(product.price || 0)}">${currentSession ? 'Add to Cart' : 'Login to Shop'}</button></div>
+      </article>`;
+    }).join('');
+  }
+
   async function loadCatalog() {
     const { data, error } = await client.from('products')
       .select('id,admin_product_number,title,artist,artists,lyricists,music_directors,record_label,release_year,format,product_code,price,compare_at_price,currency,condition_type,condition_of_cover,condition_of_record,sleeve_condition,media_condition,stock_quantity,max_quantity,cover_image_url,is_featured,created_at,product_tag,country,language,description,product_details,media_count,media,categories(name),product_images(image_url,display_order)')
       .eq('status','active').gt('stock_quantity',0)
       .order('created_at',{ascending:false});
-    if (error) { console.error('Could not load the Pancham Records catalog:', error.message); return; }
+    if (error) {
+      console.error('Could not load the Pancham Records catalog:', error.message);
+      ['#arrivalGrid','#arrivalPageGrid','#preownedGrid'].forEach(selector => {
+        const grid = document.querySelector(selector);
+        if (grid) { grid.innerHTML = '<p class="catalog-empty">Records are unavailable right now. Please try again shortly.</p>'; grid.classList.add('catalog-loaded'); }
+      });
+      document.querySelectorAll('#genres .genre-grid,#page-shop-by-genre .genre-grid').forEach(grid => { grid.innerHTML = '<p class="catalog-empty">Collections are unavailable right now.</p>'; grid.classList.add('catalog-loaded'); });
+      loadRecentlySold();
+      loadTestimonials();
+      return;
+    }
     activeProducts = data || [];
     activeProducts.forEach(product => product.product_images?.sort((a,b) => a.display_order - b.display_order));
     const fresh = activeProducts.filter(p => String(p.condition_type || '').toLowerCase() === 'new');
@@ -53,9 +96,8 @@
     if (arrivalPage) arrivalPage.innerHTML = fresh.length ? fresh.map(productCard).join('') : '<p class="catalog-empty">No new records are listed yet.</p>';
     if (preownedGrid) preownedGrid.innerHTML = preowned.length ? preowned.map(productCard).join('') : '<p class="catalog-empty">No pre-owned records are listed yet.</p>';
     arrivals?.classList.add('catalog-loaded'); arrivalPage?.classList.add('catalog-loaded'); preownedGrid?.classList.add('catalog-loaded');
-    const sellerSection = document.getElementById('top-sellers');
-    if (sellerSection) sellerSection.hidden = true;
     renderTagGroups(activeProducts);
+    renderDiscounts(activeProducts);
     loadRecentlySold();
     loadTestimonials();
   }
@@ -144,7 +186,6 @@
     const fab = document.createElement('button'); fab.id='testimonial-fab'; fab.type='button'; fab.setAttribute('aria-label','Add Testimonial'); fab.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v9a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4.4a2.5 2.5 0 0 1-1-2.1z"/><path d="m9 12 5.8-5.8 2 2L11 14H9z"/></svg><span class="testimonial-fab-label">Add Testimonial</span>'; backTop.before(fab);
   }
   document.querySelectorAll('.reviews').forEach(item=>item.remove());
-  document.getElementById('sale')?.remove();
   await loadCatalog();
   client.channel('pancham-public-catalog').on('postgres_changes',{event:'*',schema:'public',table:'products'},loadCatalog).subscribe();
   client.channel('pancham-public-testimonials').on('postgres_changes',{event:'*',schema:'public',table:'testimonials'},loadTestimonials).subscribe();

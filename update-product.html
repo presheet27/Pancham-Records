@@ -63,7 +63,7 @@
     const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const form=document.getElementById('update-form'),loading=document.getElementById('loading'),status=document.getElementById('save-status');
     const params=new URLSearchParams(location.search);let id=params.get('id'),duplicateMode=params.get('duplicate')==='1',dirty=false;let db,product,originalImages=[],imageItems=[],mediaState=[],preservedDetails=[];const duplicateCode=`PR-DUP-${Date.now().toString().slice(-8)}`;if(params.get('embedded')==='1')document.body.classList.add('embedded-editor');
-    const knownKeys=new Set(['Vinyl Category','RPM','Color','Cassette Type','CD Category','CD Disc Count','CD Edition']);
+    const knownKeys=new Set(['Vinyl Record Type','Vinyl Category','RPM','Color','Cassette Type','CD Type','CD Category','Disc Count','CD Disc Count','CD Edition','Volume','Liquid Type']);
     const splitNames=text=>String(text||'').split(',').map(item=>item.trim()).filter(Boolean);
     const say=(message,isError=false)=>{status.textContent=message;status.hidden=!message;status.classList.toggle('error',isError);};
     const field=name=>form.elements.namedItem(name);
@@ -74,12 +74,15 @@
     const updateStatusLabel=()=>{document.getElementById('status-label').textContent=document.getElementById('status-toggle').checked?'Active':'Inactive';};
     function typeFields(type,details=[]){
       const host=document.getElementById('type-fields'),map=Object.fromEntries(details.map(item=>[item.key,item.description]));
-      if(type==='Vinyl Record')host.innerHTML=`<section class="type-panel"><h3>Vinyl Record Type</h3><div class="type-grid"><label class="field">Category<select data-detail-key="Vinyl Category"><option value="">Choose category</option>${['LP','EP','Single','7 inch','10 inch','12 inch','Shellac'].map(x=>`<option>${x}</option>`).join('')}</select></label><label class="field">RPM<select data-detail-key="RPM"><option value="">Choose RPM</option>${['33⅓ RPM','45 RPM','78 RPM'].map(x=>`<option>${x}</option>`).join('')}</select></label><label class="field">Color<input data-detail-key="Color"></label></div></section>`;
-      else if(type==='Cassette')host.innerHTML=`<section class="type-panel"><h3>Cassette Type</h3><div class="choice-row">${['Normal','Chrome','Metal'].map(x=>`<label><input type="radio" name="cassette-type" data-detail-key="Cassette Type" value="${x}">${x}</label>`).join('')}</div></section>`;
-      else if(type==='CD')host.innerHTML=`<section class="type-panel"><h3>CD Type</h3><div class="type-grid"><label class="field">Category<select data-detail-key="CD Category"><option value="">Choose category</option>${['Audio CD','CD-R','VCD','MP3 CD','Other'].map(x=>`<option>${x}</option>`).join('')}</select></label><label class="field">Disc count<input data-detail-key="CD Disc Count" type="number" min="1"></label><label class="field">Edition<input data-detail-key="CD Edition"></label></div></section>`;
+      const aliases={'Vinyl Record Type':'Vinyl Category','CD Type':'CD Category','Disc Count':'CD Disc Count'};
+      const value=key=>map[key]||map[aliases[key]]||'';
+      if(type==='Vinyl Record')host.innerHTML=`<section class="type-panel"><h3>Vinyl Record Type</h3><div class="type-grid"><label class="field">Category<select data-detail-key="Vinyl Record Type"><option value="">Choose category</option>${[...new Set([value('Vinyl Record Type'),'LP / 12"','EP / 12"','Single / 7"','Single / 10"','Single / 12"','Other'].filter(Boolean))].map(x=>`<option>${esc(x)}</option>`).join('')}</select></label><label class="field">RPM<select data-detail-key="RPM"><option value="">Choose RPM</option>${[...new Set([value('RPM'),'33 1/3','45','78','Other'].filter(Boolean))].map(x=>`<option>${esc(x)}</option>`).join('')}</select></label><label class="field">Color<input data-detail-key="Color"></label></div></section>`;
+      else if(type==='Cassette')host.innerHTML=`<section class="type-panel"><h3>Cassette Type</h3><div class="choice-row">${['Normal','Chrome','Metal'].map(x=>`<label><input type="radio" name="cassette-type" data-detail-key="Cassette Type" value="${x}" ${value('Cassette Type')===(x)||(!value('Cassette Type')&&x==='Normal')?'checked':''}>${x}</label>`).join('')}</div></section>`;
+      else if(type==='CD')host.innerHTML=`<section class="type-panel"><h3>CD Type</h3><div class="type-grid"><label class="field">CD type<select data-detail-key="CD Type"><option value="">Choose type</option>${[...new Set([value('CD Type'),'Audio CD','VCD','DVD'].filter(Boolean))].map(x=>`<option>${esc(x)}</option>`).join('')}</select></label><label class="field">Disc count<input data-detail-key="Disc Count" type="number" min="1"></label></div></section>`;
+      else if(type==='Liquid')host.innerHTML=`<section class="type-panel"><h3>Liquid Type</h3><div class="type-grid"><label class="field">Volume<input data-detail-key="Volume" placeholder="ml"></label><label class="field">Liquid type<input data-detail-key="Liquid Type"></label></div></section>`;
       else host.innerHTML='';
       host.querySelectorAll('[data-detail-key]').forEach(control=>{
-        const key=control.dataset.detailKey;if(control.type==='radio')control.checked=Boolean(map[key])&&control.value===map[key];else control.value=map[key]||'';
+        const key=control.dataset.detailKey;if(control.type==='radio')control.checked=Boolean(value(key))&&control.value===value(key);else control.value=value(key);
       });
     }
     const typeSelect=field('format');typeSelect.addEventListener('change',()=>typeFields(typeSelect.value,[]));

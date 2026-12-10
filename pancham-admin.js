@@ -430,6 +430,24 @@
     });
   };
 
+  window.renderAdminSeriesDetail = async code => {
+    const clean = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[char]);
+    pageTitle.textContent = code;
+    breadcrumb.innerHTML = `⌂ / Series / ${clean(code)}`;
+    contentRoot.innerHTML = '<section class="panel"><div class="panel-header"><h2>Series products</h2></div><div class="table-wrap"><table><thead><tr><th>Product ID</th><th>Name</th><th>Catalogue ID</th><th>Status</th><th>Available</th><th>Sold</th><th>Action</th></tr></thead><tbody><tr><td colspan="7">Loading products…</td></tr></tbody></table></div></section>';
+    const body = contentRoot.querySelector('tbody');
+    const { data: series, error: seriesError } = await supabase.from('catalog_series').select('id,code').eq('code', code).maybeSingle();
+    if (seriesError) { body.innerHTML = `<tr><td colspan="7">${clean(seriesError.message)}</td></tr>`; return; }
+    if (!series) { body.innerHTML = '<tr><td colspan="7">This series is no longer available.</td></tr>'; return; }
+    const { data: rows, error } = await supabase.from('products').select('id,admin_product_number,title,product_code,status,stock_quantity,sold_quantity').eq('catalog_series_id', series.id).order('created_at', { ascending: true });
+    if (error) { body.innerHTML = `<tr><td colspan="7">${clean(error.message)}</td></tr>`; return; }
+    body.innerHTML = rows.length ? rows.map(row => `<tr><td>${clean(row.admin_product_number || '—')}</td><td>${clean(row.title)}</td><td>${clean(row.product_code || '—')}</td><td><span class="${row.status === 'active' ? 'active-pill' : 'inactive-pill'}">${row.status === 'active' ? 'ACTIVE' : 'INACTIVE'}</span></td><td>${Number(row.stock_quantity || 0)}</td><td>${Number(row.sold_quantity || 0)}</td><td><button type="button" class="product-open" data-series-product="${clean(row.id)}">OPEN</button></td></tr>`).join('') : '<tr><td colspan="7">No products are assigned to this series yet.</td></tr>';
+    body.querySelectorAll('[data-series-product]').forEach(button => button.addEventListener('click', () => {
+      const product = catalog.find(item => item.id === button.dataset.seriesProduct);
+      if (product) openProductEditor(product);
+    }));
+  };
+
   window.renderAdminTestimonials = async () => {
     contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>Testimonials</h2></div><div class="table-wrap"><table><thead><tr><th>Name</th><th>Rating</th><th>Review</th><th>Status</th><th>Action</th></tr></thead><tbody><tr><td colspan="5">Loading testimonials…</td></tr></tbody></table></div></section>`;
     const body = contentRoot.querySelector('tbody');
@@ -461,7 +479,14 @@
     }
     login.classList.add('hidden');
     dashboard.classList.remove('hidden');
-    try { await loadProducts(false); selectSection('dashboard'); }
+    try {
+      await loadProducts(false);
+      if (window.panchamRequestedSeries) {
+        const requestedSeries = window.panchamRequestedSeries;
+        window.panchamRequestedSeries = null;
+        await window.renderAdminSeriesDetail(requestedSeries);
+      } else selectSection('dashboard');
+    }
     catch (error) { showLogin(`Could not load products: ${error.message}`); }
   }
 
