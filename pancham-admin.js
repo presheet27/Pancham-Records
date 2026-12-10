@@ -23,9 +23,9 @@
     note.textContent = message;
   }
 
-  function displayProduct(product) {
+  function displayProduct(product, index = 0) {
     return {
-      id: product.admin_product_number ?? product.product_code ?? product.id.slice(0, 8),
+      id: Number.isFinite(Number(product.admin_product_number)) && Number(product.admin_product_number) > 0 ? Number(product.admin_product_number) : index + 1,
       dbId: product.id,
       status: product.status === 'active' ? 'ACTIVE' : 'INACTIVE',
       name: product.title,
@@ -42,7 +42,7 @@
   async function loadProducts(render = true) {
     const { data, error } = await supabase.from('products')
       .select('*,categories(name),catalog_series(code),product_images(*)')
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: true });
     if (error) throw error;
     catalog = data || [];
     if (render && typeof renderProducts === 'function') renderProducts();
@@ -52,8 +52,8 @@
   function renderProducts(query = '') {
     const needle = query.trim().toLowerCase();
     const filtered = catalog.filter(product => `${product.title} ${product.artist || ''} ${product.categories?.name || ''}`.toLowerCase().includes(needle));
-    const rows = filtered.length ? filtered.map(product => {
-      const p = displayProduct(product);
+    const rows = filtered.length ? filtered.map((product,index) => {
+      const p = displayProduct(product,catalog.indexOf(product));
       const code = String(p.id).replace(/[&<>"']/g, '');
       const title = String(p.name).replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[char]);
       return `<tr><td>${code}</td><td><span class="${p.status === 'ACTIVE' ? 'active-pill' : 'inactive-pill'}">${p.status}</span></td><td>${title}</td><td>${p.type}</td><td>${p.category}</td><td>${p.price.replace('₹','')}</td><td>${p.mrp.replace('₹','')}</td><td>${p.available}</td><td>${p.sold}</td><td class="product-actions"><button class="product-open" type="button" data-product-edit="${product.id}">OPEN</button><button class="product-duplicate" type="button" data-product-copy="${product.id}">DUPLICATE</button></td></tr>`;
@@ -72,7 +72,7 @@
   }
   window.renderProducts = renderProducts;
 
-  function openProductEditor(product = null, { duplicate = false } = {}) {
+  async function openProductEditor(product = null, { duplicate = false } = {}) {
     if (document.getElementById('pancham-product-editor')) return;
     const p = product || {};
     const editing = Boolean(product && !duplicate);
@@ -81,9 +81,9 @@
     const arr = value => Array.isArray(p[value]) ? p[value].join(', ') : (p[value] || '');
     const detailRows = Array.isArray(p.product_details) ? p.product_details : [];
     let productImageQueue = Array.isArray(p.product_images) ? [...p.product_images].sort((a,b) => a.display_order - b.display_order).map(image => ({ ...image, file: null, preview: image.image_url })) : [];
-    document.body.insertAdjacentHTML('beforeend', `<div id="pancham-product-editor" class="product-modal-backdrop"><section class="product-modal-window" role="dialog" aria-modal="true" aria-labelledby="pancham-editor-title"><header class="product-modal-header"><h2 id="pancham-editor-title">${editing ? 'Update Product' : duplicate ? 'Duplicate Product' : 'Add Product'}</h2><button type="button" data-editor-close aria-label="Close">×</button></header><div class="product-modal-scroll"><form id="pancham-product-form" class="product-form">
+    document.body.insertAdjacentHTML('beforeend', `<div id="pancham-product-editor" class="product-modal-backdrop"><section class="product-modal-window" role="dialog" aria-modal="true" aria-labelledby="pancham-editor-title"><header class="product-modal-header"><h2 id="pancham-editor-title">${editing ? 'Update Product' : duplicate ? 'Duplicate Product' : 'Add Product'}</h2><button type="button" data-editor-close aria-label="Close">×</button></header><nav class="pancham-editor-stepper" aria-label="Product creation steps"><button type="button" class="active" data-editor-step="product"><span>1</span><small>Add Product</small></button><i></i><button type="button" data-editor-step="media" disabled><span>2</span><small>Media</small></button></nav><div class="product-modal-scroll"><form id="pancham-product-form" class="product-form">
       <div class="pancham-editor-banner"><strong>${editing ? 'Update Product' : duplicate ? 'Duplicate Product' : 'Create Product'}</strong><label class="switch-line"><input name="status_active" type="checkbox" ${!p.status || p.status === 'active' ? 'checked' : ''}><span>Active</span></label></div>
-      <div class="form-grid">
+      <div class="pancham-editor-stage" data-stage="product"><div class="form-grid">
       <label>Condition Type<select name="condition_type" required><option value="">Choose</option><option ${selected('condition_type') === 'New' ? 'selected' : ''}>New</option><option ${selected('condition_type') === 'Preowned' ? 'selected' : ''}>Preowned</option></select></label>
       <label>Product Type<select name="format"><option ${p.format === 'Vinyl Record' || !p.format ? 'selected' : ''}>Vinyl Record</option><option ${p.format === 'Cassette' ? 'selected' : ''}>Cassette</option><option ${p.format === 'Liquid' ? 'selected' : ''}>Liquid</option><option ${p.format === 'CD' ? 'selected' : ''}>CD</option><option ${p.format === 'Other' ? 'selected' : ''}>Other</option></select></label>
       <label>Category<input name="category" value="${esc(p.categories?.name)}" placeholder="Movie Sound Track"></label>
@@ -109,13 +109,28 @@
       <label class="switch-line"><input name="is_featured" type="checkbox" ${p.is_featured ? 'checked' : ''}> Featured product</label>
       </div><datalist id="admin-artist-options"></datalist><datalist id="admin-series-options"></datalist>
       <section class="pancham-editor-section"><h3>Details</h3><div id="pancham-detail-rows"></div><button type="button" class="section-action" data-detail-add>ADD DETAIL</button></section>
-      <section class="pancham-editor-section"><h3>Records and media</h3><label>Number of records / discs in this product<input name="media_count" id="pancham-media-count" type="number" min="0" max="50" value="${esc(p.media_count ?? 0)}" disabled></label><div id="pancham-media-editor"></div><h3>Records</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Action</th></tr></thead><tbody id="pancham-record-rows"></tbody></table></div><h3>Product Catalogue</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Series ID</th><th>Catalogue ID</th><th>Status</th></tr></thead><tbody id="pancham-catalogue-rows"></tbody></table></div></section>
-      <p id="pancham-save-message" role="status"></p><div style="display:flex;justify-content:flex-end;gap:10px"><button type="button" class="section-action" data-editor-close>Cancel</button><button type="submit" class="section-action" id="pancham-save-button" ${product ? 'disabled' : ''}>${editing ? 'Save changes' : 'Save product'}</button></div></form></div></section></div>`);
+      <section class="pancham-editor-section"><h3>Product Catalogue</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Series ID</th><th>Catalogue ID</th><th>Status</th></tr></thead><tbody id="pancham-catalogue-rows"></tbody></table></div></section>
+      <section class="pancham-editor-section"><label>Number of media sections<input name="media_count" id="pancham-media-count" type="number" min="0" max="50" value="${esc(p.media_count ?? 0)}" disabled></label><p class="editor-help">Enter how many records or discs are included in this product.</p><button type="button" class="section-action" data-continue-media disabled>CONTINUE TO MEDIA</button></section>
+      </div><div class="pancham-editor-stage" data-stage="media" hidden><section class="pancham-editor-section"><h3>Media</h3><div id="pancham-media-editor"></div></section><section class="pancham-editor-section"><h3>Records</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Action</th></tr></thead><tbody id="pancham-record-rows"></tbody></table></div></section></div>
+      <p id="pancham-save-message" role="status"></p><div style="display:flex;justify-content:flex-end;gap:10px"><button type="button" class="section-action" data-editor-close>Cancel</button><button type="submit" class="section-action" id="pancham-save-button" ${product ? 'disabled' : ''} hidden>${editing ? 'Save changes' : 'CREATE PRODUCT'}</button></div></form></div></section></div>`);
     const editor = document.getElementById('pancham-product-editor');
     editor.querySelectorAll('[data-editor-close]').forEach(button => button.addEventListener('click', () => editor.remove()));
     editor.addEventListener('click', event => { if (event.target === editor) editor.remove(); });
     const productForm = document.getElementById('pancham-product-form');
     const saveControl = document.getElementById('pancham-save-button');
+    const continueControl = productForm.querySelector('[data-continue-media]');
+    const mediaCountControl = productForm.elements.media_count;
+    const editorStages = [...productForm.querySelectorAll('[data-stage]')];
+    const stepControls = [...editor.querySelectorAll('[data-editor-step]')];
+    const setStage = stage => {
+      editorStages.forEach(item => { item.hidden = item.dataset.stage !== stage; });
+      stepControls.forEach(item => item.classList.toggle('active', item.dataset.editorStep === stage));
+      saveControl.hidden = stage !== 'media';
+      continueControl.hidden = stage !== 'product';
+    };
+    editor.querySelector('[data-editor-step="product"]').addEventListener('click', () => setStage('product'));
+    editor.querySelector('[data-editor-step="media"]').addEventListener('click', () => { if (!editor.querySelector('[data-editor-step="media"]').disabled) setStage('media'); });
+    continueControl.addEventListener('click', () => { if (!continueControl.disabled) setStage('media'); });
     const detailRowsRoot = document.getElementById('pancham-detail-rows');
     const typedDetailKeys = ['Vinyl Record Type','RPM','Color','Cassette Type','CD Type','Disc Count','Volume','Liquid Type'];
     const customDetails = detailRows.filter(detail => !typedDetailKeys.includes(detail.key));
@@ -125,12 +140,14 @@
     detailRowsRoot.addEventListener('click', event => { if (!event.target.closest('[data-detail-remove]')) return; event.target.closest('[data-detail-row]').remove(); dirty = true; validateEditor(); });
     let dirty = false;
     const validateEditor = () => {
-      const mediaCount = Number(productForm.elements.media_count.value || 0);
-      const requiresRecords = ['Vinyl Record','Cassette','CD'].includes(productForm.elements.format.value);
+      const mediaCount = Number(mediaCountControl.value || 0);
       const invalidField = productForm.querySelector(':invalid');
       const baseValid = productForm.checkValidity() && productImageQueue.length > 0;
-      productForm.elements.media_count.disabled = !baseValid;
-      const reason = !productForm.checkValidity() ? `Complete the required field: ${invalidField?.labels?.[0]?.textContent.trim() || invalidField?.name || 'product information'}.` : productImageQueue.length === 0 ? 'Add at least one product image before saving.' : (requiresRecords && mediaCount < 1) ? 'Enter at least one record or disc to continue.' : (Boolean(product) && !dirty) ? 'Make a change to enable Save changes.' : '';
+      mediaCountControl.disabled = editing || !baseValid;
+      const canContinue = baseValid && mediaCount >= 1;
+      continueControl.disabled = !canContinue;
+      editor.querySelector('[data-editor-step="media"]').disabled = !canContinue;
+      const reason = !productForm.checkValidity() ? `Complete the required field: ${invalidField?.labels?.[0]?.textContent.trim() || invalidField?.name || 'product information'}.` : productImageQueue.length === 0 ? 'Add at least one product image before continuing.' : mediaCount < 1 ? 'Enter at least one media section to continue.' : (Boolean(product) && !dirty) ? 'Make a change to enable Save changes.' : '';
       saveControl.disabled = Boolean(reason);
       const status = document.getElementById('pancham-save-message');
       if (status && !status.textContent.startsWith('Saving')) { status.textContent = reason; status.style.color = reason ? '#a35200' : ''; }
@@ -166,7 +183,7 @@
     let currentMedia = Array.isArray(p.media) ? p.media : [];
     const trackMarkup = (track = {}) => `<article class="pancham-track" data-media-track><label>Track title<input data-track-title value="${esc(track.title)}"></label><label>Singers<input data-track-singers value="${esc(track.singers)}"></label><label>Lyricists<input data-track-lyricists value="${esc(track.lyricists)}"></label><label>Music directors<input data-track-directors value="${esc(track.music_directors)}"></label><label>Select Side<select data-track-side></select></label><button type="button" data-track-remove>Remove track</button></article>`;
     function renderMediaEditor() {
-      const count = Math.max(0,Math.min(50,Number(productForm.elements.media_count.value || 0)));
+      const count = Math.max(0,Math.min(50,Number(mediaCountControl.value || 0)));
       const options = count === 1 ? ['A','B'] : ['A','B','C','D'];
       mediaEditor.innerHTML = Array.from({length:count},(_,i)=>{
         const media = currentMedia[i] || {};
@@ -179,7 +196,7 @@
     }
     const readMediaDraft = () => { currentMedia = [...mediaEditor.querySelectorAll('[data-media-record]')].map(record=>({title:record.querySelector('[data-media-title]').value,songs:[...record.querySelectorAll('[data-media-track]')].map(track=>({title:track.querySelector('[data-track-title]').value,singers:track.querySelector('[data-track-singers]').value,lyricists:track.querySelector('[data-track-lyricists]').value,music_directors:track.querySelector('[data-track-directors]').value,side:track.querySelector('[data-track-side]').value}))})); };
     mediaEditor.addEventListener('input',()=>{readMediaDraft();renderEditorTables();});
-    productForm.elements.media_count.addEventListener('input',()=>{readMediaDraft();dirty=true;renderMediaEditor();validateEditor();});
+    mediaCountControl.addEventListener('input',()=>{readMediaDraft();dirty=true;renderMediaEditor();validateEditor();});
     renderMediaEditor();
     mediaEditor.addEventListener('click',event=>{
       const add=event.target.closest('[data-track-add]'),remove=event.target.closest('[data-track-remove]');
@@ -298,7 +315,7 @@
           product_tag: String(values.get('product_tag') || '').trim() || null,
           free_courier_charge: values.get('free_courier_charge') === 'on',
           product_details: [...detailRowsRoot.querySelectorAll('[data-detail-row]')].map(row => ({key:row.querySelector('[data-detail-key]').value.trim(),description:row.querySelector('[data-detail-value]').value.trim()})).filter(detail => detail.key || detail.description),
-          media_count: Number(values.get('media_count') || 0),
+          media_count: Number(mediaCountControl.value || 0),
           media: [...mediaEditor.querySelectorAll('[data-media-record]')].map(record=>({title:record.querySelector('[data-media-title]').value.trim(),songs:[...record.querySelectorAll('[data-media-track]')].map(track=>({title:track.querySelector('[data-track-title]').value.trim(),singers:track.querySelector('[data-track-singers]').value.trim(),lyricists:track.querySelector('[data-track-lyricists]').value.trim(),music_directors:track.querySelector('[data-track-directors]').value.trim(),side:track.querySelector('[data-track-side]').value})).filter(song=>song.title||song.singers||song.lyricists||song.music_directors)})),
           is_featured: values.get('is_featured') === 'on',
           status: values.has('status_active') ? 'active' : 'inactive',

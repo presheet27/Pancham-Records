@@ -14,29 +14,26 @@
 
   function productCard(product) {
     const title = esc(product.title);
-    const artists = Array.isArray(product.artists) && product.artists.length ? product.artists.join(', ') : product.artist || '';
-    const artistText = esc(artists);
     const cover = product.cover_image_url || product.product_images?.[0]?.image_url;
     const available = Number(product.stock_quantity || 0);
     const condition = String(product.condition_type || '').toLowerCase() === 'preowned' ? 'Pre-Owned' : 'New';
-    const edition = Array.isArray(product.product_details) ? product.product_details.find(item => /edition|pressing|type/i.test(item.key || ''))?.description : '';
+    const edition = Array.isArray(product.product_details) ? product.product_details.find(item => /edition|pressing|type|weight/i.test(item.key || ''))?.description : '';
+    const subline = [product.categories?.name,product.format].filter(Boolean).join(' · ');
     const image = cover ? `<img src="${esc(cover)}" alt="${title}" loading="lazy">` : `<span>${title}</span>`;
     return `<article class="product-card pancham-live-card" data-product-url="record-details.html?id=${encodeURIComponent(product.id)}" tabindex="0" aria-label="Open details for ${title}">
       <div class="live-card-image">${image}<span class="condition-badge">${condition}</span>${available > 0 && available <= 2 ? `<span class="stock-badge">Only ${available} left</span>` : ''}</div>
-      <div class="live-card-copy"><h3 class="product-name">${title}</h3><p class="live-edition">${esc(edition || [product.format,product.categories?.name].filter(Boolean).join(' · '))}</p>${artistText ? `<p class="live-artists">${artistText}</p>` : ''}<p class="live-condition">${esc(product.condition_of_record || product.media_condition || (condition === 'Pre-Owned' ? 'Pre-Owned' : 'New'))}</p><div class="live-card-price"><strong>${price(product.price)}</strong>${Number(product.compare_at_price || 0) > Number(product.price || 0) ? `<del>${price(product.compare_at_price)}</del>` : ''}</div><button class="add-cart" data-db-product="${esc(product.id)}" data-name="${title}" data-price="${Number(product.price || 0)}" ${available < 1 ? 'disabled' : ''}>${currentSession ? 'Add to Cart' : 'Login to Shop'}</button></div>
+      <div class="live-card-copy"><div class="live-card-head"><h3 class="product-name">${title}</h3><div class="live-card-price"><strong>${price(product.price)}</strong>${Number(product.compare_at_price || 0) > Number(product.price || 0) ? `<del>${price(product.compare_at_price)}</del>` : ''}</div></div><p class="live-card-subtitle">${esc(subline)}</p><p class="live-edition">${esc(edition || product.description || [product.condition_of_cover,product.condition_of_record].filter(Boolean).join(' · '))}</p><button class="add-cart" data-db-product="${esc(product.id)}" data-name="${title}" data-price="${Number(product.price || 0)}" ${available < 1 ? 'disabled' : ''}>${currentSession ? 'Add to Cart' : 'Login to Shop'}</button></div>
     </article>`;
   }
 
   function renderTagGroups(products) {
-    const grid = document.querySelector('#genres .genre-grid');
-    if (!grid) return;
-    grid.classList.add('catalog-loaded');
-    const groups = [...new Set(products.map(p => p.product_tag).filter(Boolean))].slice(0,8);
-    grid.innerHTML = groups.length ? groups.map((tag,index) => {
+    const groups = [...new Set(products.map(p => p.product_tag).filter(Boolean))];
+    const markup = groups.length ? groups.map((tag,index) => {
       const item = products.find(p => p.product_tag === tag);
       const src = item?.cover_image_url || item?.product_images?.[0]?.image_url;
       return `<article class="genre-card"><div class="genre-photo">${src ? `<img src="${esc(src)}" alt="${esc(tag)}" loading="lazy">` : ''}</div><div class="genre-info"><h3>${esc(tag)}</h3><p>${esc(item?.categories?.name || item?.format || 'Explore records in this collection.')}</p></div></article>`;
     }).join('') : '<p class="catalog-empty">No product collections have been tagged yet.</p>';
+    document.querySelectorAll('#genres .genre-grid,#page-shop-by-genre .genre-grid').forEach(grid => { grid.innerHTML = markup; grid.classList.add('catalog-loaded'); });
   }
 
   async function loadCatalog() {
@@ -137,14 +134,14 @@
     const card = event.target.closest('.pancham-live-card');
     if (card && !event.target.closest('button,a')) location.href = card.dataset.productUrl;
     if (event.key === 'Enter' && event.target.matches('.pancham-live-card')) location.href = event.target.dataset.productUrl;
-    if (event.target.closest('.hero-copy a.btn,.promo-tile .promo-cta')) { event.preventDefault(); }
+    if (event.target.closest('.hero-copy a.btn,.promo-pair .promo-tile')) { event.preventDefault(); }
   }, true);
   document.addEventListener('keydown', event => { if(event.key==='Enter'&&event.target.matches('.pancham-live-card')) location.href=event.target.dataset.productUrl; });
 
   document.addEventListener('click', event => { if (event.target.closest('#testimonial-fab')) addTestimonialDialog(); }, true);
   const backTop = document.getElementById('backTop');
   if (backTop && !document.getElementById('testimonial-fab')) {
-    const fab = document.createElement('button'); fab.id='testimonial-fab'; fab.type='button'; fab.setAttribute('aria-label','Add Testimonial'); fab.innerHTML='<span aria-hidden="true">✎</span><span class="testimonial-fab-label">Add Testimonial</span>'; backTop.before(fab);
+    const fab = document.createElement('button'); fab.id='testimonial-fab'; fab.type='button'; fab.setAttribute('aria-label','Add Testimonial'); fab.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v9a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4.4a2.5 2.5 0 0 1-1-2.1z"/><path d="m9 12 5.8-5.8 2 2L11 14H9z"/></svg><span class="testimonial-fab-label">Add Testimonial</span>'; backTop.before(fab);
   }
   document.querySelectorAll('.reviews').forEach(item=>item.remove());
   document.getElementById('sale')?.remove();
