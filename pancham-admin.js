@@ -546,9 +546,25 @@
         if (!body.isConnected) return;
         const rows = data || [];
         const seriesProducts = isArtists ? [] : catalog;
+        const importedBySeries = new Map();
+        if (!isArtists) {
+          for (let offset = 0; ; offset += 1000) {
+            const { data: batch, error: recordsError } = await supabase.from('series_records')
+              .select('series_id,catalogue_id,status')
+              .order('catalogue_id')
+              .range(offset, offset + 999)
+              .abortSignal(requestController.signal);
+            if (recordsError) throw recordsError;
+            for (const record of batch || []) {
+              if (!importedBySeries.has(record.series_id)) importedBySeries.set(record.series_id, []);
+              importedBySeries.get(record.series_id).push(record);
+            }
+            if (!batch || batch.length < 1000) break;
+          }
+        }
         body.innerHTML = rows.length ? rows.map(row => isArtists
         ? `<tr><td>${esc(row.id.slice(0,8))}</td><td>${esc(row.name)}</td><td><button class="row-danger" type="button" data-id="${row.id}">DELETE</button></td></tr>`
-        : (() => { const copies=seriesProducts.filter(product=>product.catalog_series_id===row.id); const latest=[...copies].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0]; return `<tr><td>${esc(row.code)}</td><td>${esc(row.name || row.code)}</td><td>${copies.reduce((sum,item)=>sum+Number(item.stock_quantity||0),0)}</td><td>${copies.reduce((sum,item)=>sum+Number(item.sold_quantity||0),0)}</td><td>${esc(latest?.product_code || latest?.admin_product_number || '—')}</td><td><button class="row-primary" type="button" data-series-open="${esc(row.code)}">OPEN</button></td></tr>`; })()).join('') : `<tr><td colspan="${columnCount}">No ${title.toLowerCase()} have been added yet.</td></tr>`;
+        : (() => { const copies=seriesProducts.filter(product=>product.catalog_series_id===row.id); const imported=importedBySeries.get(row.id)||[]; const hasImported=imported.length>0; const available=hasImported?imported.filter(record=>String(record.status).toLowerCase()==='unsold').length:copies.reduce((sum,item)=>sum+Number(item.stock_quantity||0),0); const sold=hasImported?imported.filter(record=>String(record.status).toLowerCase()==='sold').length:copies.reduce((sum,item)=>sum+Number(item.sold_quantity||0),0); const latestImported=imported.at(-1); const latestProduct=[...copies].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0]; return `<tr><td>${esc(row.code)}</td><td>${esc(row.name || row.code)}</td><td>${available}</td><td>${sold}</td><td>${esc(latestImported?.catalogue_id || latestProduct?.product_code || latestProduct?.admin_product_number || '—')}</td><td><button class="row-primary" type="button" data-series-open="${esc(row.code)}">OPEN</button></td></tr>`; })()).join('') : `<tr><td colspan="${columnCount}">No ${title.toLowerCase()} have been added yet.</td></tr>`;
         body.querySelectorAll('.row-danger').forEach(button => button.addEventListener('click', async () => {
           const row = rows.find(item => item.id === button.dataset.id);
           if (!row || !window.confirm(`Delete ${isArtists ? 'artist' : 'series'} “${isArtists ? row.name : row.code}”?`)) return;

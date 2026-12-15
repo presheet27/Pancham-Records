@@ -74,27 +74,31 @@
     $('#series-breadcrumb').textContent = seriesLabel;
     $('#series-panel-title').textContent = seriesLabel;
 
-    const { data: importedRows, error: rowsError } = await supabase.from('order_items')
-      .select('id,product_title,product_code,created_at,orders(order_number,status,order_type,placed_at,created_at),products!inner(title,product_code,catalog_series_id)')
-      .eq('products.catalog_series_id', series.id)
-      .order('created_at', { ascending:false });
-    if (rowsError) throw rowsError;
+    const importedRows = [];
+    for (let offset = 0; ; offset += 1000) {
+      const { data: batch, error: rowsError } = await supabase.from('series_records')
+        .select('title,catalogue_id,billing_id,status,sale_status,order_date')
+        .eq('series_id', series.id)
+        .order('order_date', { ascending:false, nullsFirst:false })
+        .order('catalogue_id', { ascending:false })
+        .range(offset, offset + 999);
+      if (rowsError) throw rowsError;
+      importedRows.push(...(batch || []));
+      if (!batch || batch.length < 1000) break;
+    }
     allRows = (importedRows || []).map(item => {
-      const order = item.orders || {};
-      const product = item.products || {};
-      const orderType = String(order.order_type || '').toLowerCase().replace(/[ _-]+/g, ' ');
       return {
-        title: item.product_title || product.title || '',
-        catalogueId: item.product_code || product.product_code || '',
-        billingId: order.order_number || '',
-        status: 'sold',
-        saleStatus: orderType.includes('store') ? 'store sales' : order.status || order.order_type || '',
-        orderDate: order.placed_at || order.created_at || item.created_at
+        title: item.title || '',
+        catalogueId: item.catalogue_id || '',
+        billingId: item.billing_id || '',
+        status: item.status || '',
+        saleStatus: item.sale_status || '',
+        orderDate: item.order_date || ''
       };
     });
     renderRows();
     if (!allRows.length) {
-      notice.textContent = 'No CSV-imported sales are available for this series yet. Attach the CSV file when ready so its columns can be connected to this page.';
+      notice.textContent = 'No imported records are available for this series yet.';
       notice.classList.remove('hidden');
     }
   } catch (error) {
