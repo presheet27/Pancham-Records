@@ -181,7 +181,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .sidebar-nav { padding:12px 0; gap:1px; flex:1; align-content:space-evenly; }
 .nav-item { padding-top:clamp(8px,1.5vh,14px); padding-bottom:clamp(8px,1.5vh,14px); font-size:clamp(12px,1.1vw,15px); }
 .brand-block { min-height:64px; }
-.sidebar { width:var(--admin-sidebar-width, 313px); flex:0 0 var(--admin-sidebar-width, 313px); position:relative; }
+.sidebar { width:var(--admin-sidebar-width, 313px); flex:0 0 var(--admin-sidebar-width, 313px); position:sticky; top:0; height:100vh; min-height:100vh; align-self:flex-start; }
 .brand-block { justify-content:center; padding:0 10px; text-align:center; }
 .brand-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .sidebar-resizer { position:absolute; z-index:8; top:0; right:-4px; width:8px; height:100%; cursor:col-resize; touch-action:none; }
@@ -231,43 +231,50 @@ tbody tr:last-child td { border-bottom: 0; }
 .pancham-detail-row textarea { min-height:82px; resize:vertical; }
 .pancham-detail-row [data-detail-remove] { position:absolute; top:2px; right:8px; border:0; background:transparent; color:#f04442; font-size:23px; cursor:pointer; }
 .pancham-editor-section [data-detail-add] { display:block; margin:12px 0 0 auto; border:0; background:#ed1761; }
-.admin-dashboard { display:grid; gap:18px; color:#26384b; }
-.admin-dash-top { display:flex; align-items:center; gap:14px; margin:-8px 0 2px; }
-.admin-dash-search { flex:1; min-width:0; height:42px; padding:0 16px; border:1px solid #e1e7ed; border-radius:24px; background:#fff; }
-.admin-dash-top button { min-height:40px; padding:0 17px; border:1px solid #dce5ec; border-radius:22px; background:#fff; color:#365c70; font-weight:700; }
-.admin-dash-columns { display:grid; grid-template-columns:minmax(0,1fr) minmax(270px,30%); gap:18px; }
-.admin-dash-main,.admin-dash-side { display:grid; align-content:start; gap:16px; min-width:0; }
-.admin-metric-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
-.admin-metric-grid article,.admin-chart,.admin-queue,.admin-dashboard-bottom section,.admin-dash-profile,.admin-recent-list { padding:18px; border:1px solid #e8edf1; border-radius:16px; background:#fff; box-shadow:0 7px 22px rgba(26,48,78,.06); }
+.admin-dashboard { display:grid; gap:24px; padding-top:12px; color:#26384b; }
+.admin-dash-columns { display:grid; grid-template-columns:minmax(0,1fr) minmax(270px,30%); gap:24px; }
+.admin-dash-main,.admin-dash-side { display:grid; align-content:start; gap:20px; min-width:0; }
+.admin-metric-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
+.admin-metric-grid article,.admin-chart,.admin-queue,.admin-dashboard-bottom section,.admin-dash-profile,.admin-recent-list,.admin-dash-bottom section { padding:22px; border:1px solid #e8edf1; border-radius:16px; background:#fff; box-shadow:0 7px 22px rgba(26,48,78,.06); }
 .admin-metric-grid article { background:#3e788d; color:#fff; }
 .admin-metric-grid span,.admin-metric-grid small { display:block; opacity:.88; }
-.admin-metric-grid strong { display:block; margin:10px 0 5px; font-size:25px; }
+.admin-metric-grid strong { display:block; min-height:30px; margin:10px 0 5px; font-size:25px; }
 .admin-metric-grid small { text-align:right; }
 .admin-dashboard h2 { margin:0 0 14px; font-size:17px; }
-.chart-area { min-height:180px; background:repeating-linear-gradient(0deg,#f4f7f9 0 1px,transparent 1px 44px); }
-.chart-area svg { width:100%; height:180px; fill:none; stroke:#3f7a92; stroke-width:4; }
-.chart-area .chart-second { stroke:#79c889; stroke-width:3; }
-.chart-legend { display:flex; justify-content:center; gap:18px; margin-top:8px; color:#527084; font-size:13px; }
-.chart-legend small { margin-left:auto; color:#8794a1; }
+.chart-area { min-height:210px; background:repeating-linear-gradient(0deg,#f4f7f9 0 1px,transparent 1px 44px); }
+.chart-area svg { width:100%; height:190px; overflow:visible; fill:none; stroke-width:4; }
+.chart-area polyline { fill:none; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
+.chart-area .activity-products { stroke:#3f7a92; }
+.chart-area .activity-orders { stroke:#79c889; stroke-width:3; }
+.chart-month-labels { display:flex; justify-content:space-between; color:#8794a1; font-size:11px; }
+.chart-legend { display:flex; justify-content:center; gap:22px; margin-top:12px; color:#527084; font-size:13px; }
+.chart-legend span:before { content:""; display:inline-block; width:8px; height:8px; margin-right:7px; border-radius:50%; background:#3f7a92; }
+.chart-legend .legend-orders:before { background:#79c889; }
 .genre-distribution { display:grid; grid-template-columns:minmax(150px,.8fr) minmax(180px,1.2fr); align-items:center; gap:10px; }
-.genre-key p { display:flex; justify-content:space-between; margin:10px 0; color:#657588; font-size:13px; }
-.genre-donut { width:min(100%,220px); aspect-ratio:1; justify-self:center; display:grid; place-items:center; border-radius:50%; background:conic-gradient(#83ca8f 0 52%,#3e788d 52% 88%,#d8dde0 88%); }
-.genre-donut:after { content:'1,246\A orders'; white-space:pre; display:grid; place-items:center; width:58%; aspect-ratio:1; border-radius:50%; background:#fff; color:#26384b; font-weight:800; text-align:center; }
-.admin-dash-bottom { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
-.admin-dashboard-bottom p,.admin-recent-row { display:flex; justify-content:space-between; gap:10px; padding:10px 0; border-bottom:1px solid #edf0f4; }
+.genre-key p { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:12px 0; color:#657588; font-size:13px; }
+.genre-key p span { display:flex; align-items:center; gap:8px; }
+.genre-key p i { width:9px; height:9px; border-radius:50%; background:var(--mix-color); }
+.genre-donut { width:min(100%,220px); aspect-ratio:1; justify-self:center; display:grid; place-items:center; border-radius:50%; background:#eef2f4; }
+.genre-donut>div { width:58%; aspect-ratio:1; border-radius:50%; background:#fff; display:grid; place-content:center; text-align:center; color:#26384b; }
+.genre-donut strong { font-size:23px; }
+.genre-donut span { color:#8794a1; font-size:12px; }
+.admin-dash-bottom { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+.admin-dash-bottom h2 { margin-bottom:8px; }
+.admin-dashboard-bottom p,.admin-recent-row { display:flex; justify-content:space-between; gap:10px; padding:12px 0; border-bottom:1px solid #edf0f4; }
 .admin-dashboard-bottom .section-action { margin-right:8px; }
 .admin-dash-profile { display:flex; align-items:center; gap:12px; }
 .admin-avatar { width:44px; height:44px; flex:none; display:grid; place-items:center; border-radius:50%; background:#d7eee1; color:#336d7c; font-weight:800; }
 .admin-dash-profile p,.admin-recent-row p { margin:0; }
 .admin-dash-profile small,.admin-recent-row small { display:block; margin-top:4px; color:#8794a1; }
-.admin-queue .queue-item { margin-top:14px; }
+.admin-queue .queue-item { margin-top:18px; }
 .queue-item>div { display:flex; justify-content:space-between; gap:8px; font-size:13px; }
 .queue-track { height:8px; margin-top:8px; overflow:hidden; border-radius:8px; background:#e9eef2; }
 .queue-track i { display:block; height:100%; border-radius:8px; background:#478298; }
 .admin-recent-row { align-items:center; }
 .admin-recent-row:last-child { border:0; }
+.dashboard-data-status { margin:0; color:#a63d36; font-size:13px; }
 @media(max-width:1050px){.admin-dash-columns{grid-template-columns:1fr}.admin-dash-side{grid-template-columns:1fr 1fr}.admin-dash-profile{grid-column:1/-1}}
-@media(max-width:700px){.admin-metric-grid{grid-template-columns:1fr}.admin-dash-side,.admin-dash-bottom{grid-template-columns:1fr}.admin-dash-top button{display:none}.genre-distribution{grid-template-columns:1fr 1fr}}
+@media(max-width:700px){.admin-metric-grid{grid-template-columns:1fr}.admin-dash-side,.admin-dash-bottom{grid-template-columns:1fr}.genre-distribution{grid-template-columns:1fr 1fr}}
 .sign-out-button { min-height:43px; margin-left:12px; margin-right:12px; font-size:12px; }
 .compact-action,.pink-button { padding:10px 17px; font-size:12px; }
 .search-select,.language-select { position:relative; }
@@ -472,10 +479,35 @@ function renderNav(active = "products") {
 
 function renderDashboard() {
   document.querySelector(".page-title-row").classList.add("hidden");
-  contentRoot.innerHTML = `<div class="admin-dash-top"><input class="admin-dash-search" aria-label="Search admin workspace" placeholder="Search products, orders, artists…"><button type="button">＋ Add Product</button><span class="admin-avatar">PR</span></div><section class="admin-dashboard"><div class="admin-dash-columns"><div class="admin-dash-main"><div class="admin-metric-grid"><article><span>Products listed</span><strong>2,874</strong><small>↗ 23% this month</small></article><article><span>Total orders</span><strong>1,246</strong><small>↗ 12% this month</small></article><article><span>Avg. fulfilment time</span><strong>2.8 days</strong><small>↘ 8% this month</small></article></div><section class="admin-chart"><h2>Activity <small>Last month⌄</small></h2><div class="chart-area"><svg viewBox="0 0 720 220" role="img" aria-label="Illustrative products and orders activity chart"><path d="M5 155 C80 70 110 190 185 125 S295 45 355 145 455 182 520 90 620 170 715 55"/><path class="chart-second" d="M5 175 C65 125 110 145 185 165 S270 90 355 115 440 205 520 155 630 78 715 118"/></svg></div><div class="chart-legend"><span>● Products</span><span>● Orders</span><small>↗ 32% this month</small></div></section><section class="admin-chart"><h2>Product mix</h2><div class="genre-distribution"><div class="genre-key"><p>● Vinyl Records <b>52%</b></p><p>● Cassettes <b>36%</b></p><p>● CDs <b>12%</b></p></div><div class="genre-donut" role="img" aria-label="Product mix: vinyl records 52 percent, cassettes 36 percent, CDs 12 percent"></div></div></section><div class="admin-dash-bottom"><section><h2>Top sellers</h2><p>Vinyl Record <b>8.2k</b></p><p>Cassette <b>6.4k</b></p><p>CD <b>4.1k</b></p></section><section><h2>Team activity</h2><p>Inventory review <b>Today</b></p><p>Order fulfilment <b>Today</b></p><p>Catalog update <b>Yesterday</b></p></section></div></div><aside class="admin-dash-side"><section class="admin-dash-profile"><span class="admin-avatar">PR</span><p><strong>Pancham Records</strong><small>Admin workspace</small></p></section><section class="admin-queue"><h2>Stock alerts</h2><div class="queue-item"><div><strong>Low stock below 5</strong><span>Products</span></div><div class="queue-track"><i style="width:82%"></i></div></div><div class="queue-item"><div><strong>Out of stock</strong><span>Products</span></div><div class="queue-track"><i style="width:38%"></i></div></div><div class="queue-item"><div><strong>Pending orders</strong><span>Orders</span></div><div class="queue-track"><i style="width:65%"></i></div></div></section><section class="admin-recent-list"><h2>Recently updated <button type="button" onclick="selectSection('products')">View all</button></h2><div class="admin-recent-row"><span class="admin-avatar">♫</span><p><strong>Product catalogue</strong><small>Inventory and listings</small></p></div><div class="admin-recent-row"><span class="admin-avatar">↗</span><p><strong>Order management</strong><small>Sales and fulfilment</small></p></div><div class="admin-recent-row"><span class="admin-avatar">◎</span><p><strong>Artists and series</strong><small>Reference data</small></p></div></section></aside></div><p class="sr-only">Illustrative dashboard figures</p></section>`;
-  contentRoot.querySelector('.admin-dash-top button')?.addEventListener('click', openDatabaseProductEditor);
+  contentRoot.innerHTML = `<section class="admin-dashboard" aria-label="Admin dashboard">
+    <div class="admin-metric-grid">
+      <article data-dashboard-metric="products"><span>Products listed</span><strong></strong><small></small></article>
+      <article data-dashboard-metric="orders"><span>Total orders</span><strong></strong><small></small></article>
+      <article data-dashboard-metric="fulfilment"><span data-fulfilment-definition>Avg. fulfilment time</span><strong></strong><small></small></article>
+    </div>
+    <div class="admin-dash-columns">
+      <div class="admin-dash-main">
+        <section class="admin-chart"><h2>Activity <small>Last 12 months</small></h2><div id="dashboard-activity-chart" class="chart-area" aria-live="polite"></div><div class="chart-legend"><span class="legend-products">Products added</span><span class="legend-orders">Orders placed</span></div></section>
+        <section class="admin-chart"><h2>Product mix</h2><div id="dashboard-product-mix" class="genre-distribution"></div></section>
+        <div class="admin-dash-bottom">
+          <section><h2>Top sellers</h2><div id="dashboard-top-sellers"></div></section>
+          <section><h2>Latest order updates</h2><div id="dashboard-latest-orders"></div></section>
+        </div>
+      </div>
+      <aside class="admin-dash-side">
+        <section class="admin-dash-profile"><span class="admin-avatar">PR</span><p><strong>Pancham Records</strong><small>Admin workspace</small></p></section>
+        <section class="admin-queue"><h2>Stock alerts</h2>
+          <div class="queue-item"><div><strong>Low stock below 5</strong><span><b data-dashboard-count="low-stock"></b> products</span></div><div class="queue-track"><i data-dashboard-bar="low-stock"></i></div></div>
+          <div class="queue-item"><div><strong>Out of stock</strong><span><b data-dashboard-count="out-stock"></b> products</span></div><div class="queue-track"><i data-dashboard-bar="out-stock"></i></div></div>
+          <div class="queue-item"><div><strong>Pending orders</strong><span><b data-dashboard-count="pending-orders"></b> orders</span></div><div class="queue-track"><i data-dashboard-bar="pending-orders"></i></div></div>
+        </section>
+        <section class="admin-recent-list"><h2>Recently updated</h2><div id="dashboard-recent-items"></div></section>
+      </aside>
+    </div>
+    <p id="dashboard-data-status" class="dashboard-data-status" role="status"></p>
+  </section>`;
+  window.renderAdminDashboard?.();
 }
-
 function renderProducts(query = "") {
   const filtered = query.trim().length<3&&query.trim()!==""?[]:products.filter(product => product.name.toLowerCase().includes(query.toLowerCase()));
   const rows = filtered.length ? filtered.map(product => `<tr><td>${product.id}</td><td><span class="active-pill">${product.status}</span></td><td>${product.name}</td><td>${product.type}</td><td>${product.category}</td><td>${product.price.replace("₹","")}</td><td>${product.mrp.replace("₹","")}</td><td>${product.available}</td><td>${product.sold}</td><td class="product-actions"><button class="product-open" type="button" data-product="${product.id}">OPEN</button><button class="product-duplicate" type="button" data-product="${product.id}">DUPLICATE</button></td></tr>`).join("") : `<tr><td colspan="10">No products found.</td></tr>`;
@@ -658,6 +690,7 @@ function selectSection(key) {
   if (key !== "dashboard") document.querySelector(".page-title-row").classList.remove("hidden");
   if (key === "dashboard") { renderDashboard(); document.querySelector(".sidebar").classList.remove("open"); return; }
   if (key === "products") (window.renderProducts || renderProducts)();
+  else if (key === "orders") window.renderAdminOrders ? window.renderAdminOrders() : renderEmpty(label);
   else if (key === "artists" || key === "series") window.renderAdminLookup ? window.renderAdminLookup(key) : renderEmpty(label);
   else if (key === "users") window.renderAdminUsers ? window.renderAdminUsers() : renderEmpty(label);
   else if (key === "testimonials") window.renderAdminTestimonials ? window.renderAdminTestimonials() : renderEmpty(label);

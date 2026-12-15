@@ -49,6 +49,155 @@
     return catalog;
   }
 
+  async function loadAllRows(makeQuery) {
+    const rows = [];
+    const pageSize = 500;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await makeQuery().range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      const page = data || [];
+      rows.push(...page);
+      if (page.length < pageSize) return rows;
+    }
+  }
+
+  const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[char]);
+  const orderRows = () => loadAllRows(() => supabase.from('orders')
+    .select('id,order_number,status,customer_name,customer_phone,total_amount,placed_at,created_at,updated_at')
+    .order('created_at', { ascending: false }));
+
+  function monthKey(value) {
+    const date = value ? new Date(value) : null;
+    return date && Number.isFinite(date.getTime()) ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` : '';
+  }
+
+  function monthTrend(current, previous, singular, plural) {
+    if (!current && !previous) return '';
+    if (!previous) return `${current} ${current === 1 ? singular : plural} this month`;
+    const change = Math.round(((current - previous) / previous) * 100);
+    if (!change) return 'No change from last month';
+    return `${change > 0 ? '↗' : '↘'} ${Math.abs(change)}% vs last month`;
+  }
+
+  function renderDashboardActivity(container, productRows, orders) {
+    if (!container) return;
+    const now = new Date();
+    const months = Array.from({ length: 12 }, (_, index) => new Date(now.getFullYear(), now.getMonth() - 11 + index, 1));
+    const labels = months.map(date => date.toLocaleDateString('en-IN', { month: 'short' }));
+    const keys = months.map(monthKey);
+    const productCounts = keys.map(key => productRows.filter(row => monthKey(row.created_at) === key).length);
+    const orderCounts = keys.map(key => orders.filter(row => monthKey(row.placed_at || row.created_at) === key).length);
+    const max = Math.max(0, ...productCounts, ...orderCounts);
+    if (!max) { container.replaceChildren(); return; }
+    const points = values => values.map((value, index) => `${5 + index * (710 / (values.length - 1))},${205 - (value / max) * 180}`).join(' ');
+    const productLine = productCounts.some(Boolean) ? `<polyline class="activity-products" points="${points(productCounts)}"></polyline>` : '';
+    const orderLine = orderCounts.some(Boolean) ? `<polyline class="activity-orders" points="${points(orderCounts)}"></polyline>` : '';
+    container.innerHTML = `<svg viewBox="0 0 720 220" role="img" aria-label="Products added and orders placed over the last 12 months">${productLine}${orderLine}</svg><div class="chart-month-labels">${labels.filter((_, index) => index % 2 === 0).map(label => `<span>${label}</span>`).join('')}</div>`;
+  }
+
+  function renderProductMix(container, productRows) {
+    if (!container) return;
+    const colors = ['#3e788d', '#79c889', '#e5a53c', '#8d82c4', '#b2bdc6'];
+    const counts = new Map();
+    productRows.forEach(product => {
+      const format = String(product.format || 'Other').trim() || 'Other';
+      counts.set(format, (counts.get(format) || 0) + 1);
+    });
+    const entries = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const total = productRows.length;
+    if (!total) { container.replaceChildren(); return; }
+    let angle = 0;
+    const segments = entries.map(([format, count], index) => {
+      const end = angle + (count / total) * 360;
+      const segment = `${colors[index % colors.length]} ${angle}deg ${end}deg`;
+      angle = end;
+      return segment;
+    });
+    container.innerHTML = `<div class="genre-key">${entries.map(([format, count], index) => `<p><span><i style="--mix-color:${colors[index % colors.length]}"></i>${escapeHtml(format)}</span><b>${Math.round((count / total) * 100)}%</b></p>`).join('')}</div><div class="genre-donut" role="img" aria-label="Product mix across ${entries.length} formats" style="background:conic-gradient(${segments.join(',')})"><div><strong>${total.toLocaleString('en-IN')}</strong><span>products</span></div></div>`;
+  }
+
+  async function renderAdminDashboard() {
+    const dashboardRoot = contentRoot.querySelector('.admin-dashboard');
+    if (!dashboardRoot) return;
+    const requestId = Number(dashboardRoot.dataset.requestId || 0) + 1;
+    dashboardRoot.dataset.requestId = String(requestId);
+    const status = dashboardRoot.querySelector('#dashboard-data-status');
+    if (status) status.textContent = '';
+    try {
+      const [productRows, orders] = await Promise.all([
+        loadAllRows(() => supabase.from('products').select('id,title,format,status,created_at,updated_at,stock_quantity,sold_quantity,price').order('created_at', { ascending: true })),
+        orderRows()
+      ]);
+      if (!dashboardRoot.isConnected || Number(dashboardRoot.dataset.requestId) !== requestId) return;
+
+      const now = new Date();
+      const currentMonth = monthKey(now);
+      const previousMonth = monthKey(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+      const productsThisMonth = productRows.filter(row => monthKey(row.created_at) === currentMonth).length;
+      const productsLastMonth = productRows.filter(row => monthKey(row.created_at) === previousMonth).length;
+      const ordersThisMonth = orders.filter(row => monthKey(row.placed_at || row.created_at) === currentMonth).length;
+      const ordersLastMonth = orders.filter(row => monthKey(row.placed_at || row.created_at) === previousMonth).length;
+      const setMetric = (name, value, subtext = '') => {
+        const card = dashboardRoot.querySelector(`[data-dashboard-metric="${name}"]`);
+        if (!card) return;
+        card.querySelector('strong').textContent = value;
+        card.querySelector('small').textContent = subtext;
+      };
+      setMetric('products', productRows.length.toLocaleString('en-IN'), monthTrend(productsThisMonth, productsLastMonth, 'product added', 'products added'));
+      setMetric('orders', orders.length.toLocaleString('en-IN'), monthTrend(ordersThisMonth, ordersLastMonth, 'order', 'orders'));
+
+      const delivered = orders.filter(order => String(order.status || '').toLowerCase() === 'delivered');
+      const deliveryDays = delivered.map(order => {
+        const start = new Date(order.placed_at || order.created_at).getTime();
+        const end = new Date(order.updated_at).getTime();
+        return Number.isFinite(start) && Number.isFinite(end) && end >= start ? (end - start) / 86400000 : null;
+      }).filter(value => value !== null);
+      const averageDays = deliveryDays.length ? deliveryDays.reduce((sum, days) => sum + days, 0) / deliveryDays.length : null;
+      setMetric('fulfilment', averageDays === null ? '—' : `${averageDays.toFixed(1)} days`, deliveryDays.length ? `From ${deliveryDays.length} delivered order${deliveryDays.length === 1 ? '' : 's'}` : '');
+
+      renderDashboardActivity(dashboardRoot.querySelector('#dashboard-activity-chart'), productRows, orders);
+      renderProductMix(dashboardRoot.querySelector('#dashboard-product-mix'), productRows);
+      const activeProducts = productRows.filter(product => product.status === 'active');
+      const lowStock = activeProducts.filter(product => Number(product.stock_quantity || 0) > 0 && Number(product.stock_quantity || 0) < 5).length;
+      const outOfStock = activeProducts.filter(product => Number(product.stock_quantity || 0) === 0).length;
+      const pendingOrders = orders.filter(order => ['pending', 'confirmed', 'processing'].includes(String(order.status || '').toLowerCase())).length;
+      const alertValues = [lowStock, outOfStock, pendingOrders];
+      const alertMax = Math.max(1, ...alertValues);
+      [['low-stock', lowStock], ['out-stock', outOfStock], ['pending-orders', pendingOrders]].forEach(([name, value]) => {
+        dashboardRoot.querySelector(`[data-dashboard-count="${name}"]`).textContent = Number(value).toLocaleString('en-IN');
+        dashboardRoot.querySelector(`[data-dashboard-bar="${name}"]`).style.width = `${(Number(value) / alertMax) * 100}%`;
+      });
+
+      const topSellers = [...productRows].filter(product => Number(product.sold_quantity || 0) > 0).sort((a, b) => Number(b.sold_quantity) - Number(a.sold_quantity)).slice(0, 5);
+      dashboardRoot.querySelector('#dashboard-top-sellers').innerHTML = topSellers.map(product => `<div class="admin-recent-row"><p><strong>${escapeHtml(product.title)}</strong><small>${escapeHtml(product.format || 'Product')}</small></p><b>${Number(product.sold_quantity).toLocaleString('en-IN')}</b></div>`).join('');
+      const latestOrders = [...orders].sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at)).slice(0, 5);
+      dashboardRoot.querySelector('#dashboard-latest-orders').innerHTML = latestOrders.map(order => `<div class="admin-recent-row"><p><strong>${escapeHtml(order.order_number || order.id.slice(0, 8))}</strong><small>${escapeHtml(order.customer_name || 'Customer')}</small></p><b>${escapeHtml(order.status || '')}</b></div>`).join('');
+      const recentlyUpdated = [...productRows].sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at)).slice(0, 5);
+      dashboardRoot.querySelector('#dashboard-recent-items').innerHTML = recentlyUpdated.map(product => `<div class="admin-recent-row"><span class="admin-avatar">♫</span><p><strong>${escapeHtml(product.title)}</strong><small>${escapeHtml(product.format || 'Product')}</small></p></div>`).join('');
+      dashboardRoot.querySelector('[data-fulfilment-definition]')?.setAttribute('title', 'Average time from the placed date to the last updated date for orders marked delivered. The database has no separate delivered_at field.');
+    } catch (error) {
+      if (!dashboardRoot.isConnected || Number(dashboardRoot.dataset.requestId) !== requestId) return;
+      if (status) status.textContent = `Dashboard data could not be loaded: ${error.message}`;
+      dashboardRoot.querySelectorAll('.admin-metric-grid strong,.admin-metric-grid small').forEach(node => { node.textContent = ''; });
+      dashboardRoot.querySelector('#dashboard-activity-chart')?.replaceChildren();
+      dashboardRoot.querySelector('#dashboard-product-mix')?.replaceChildren();
+    }
+  }
+  window.renderAdminDashboard = renderAdminDashboard;
+
+  window.renderAdminOrders = async () => {
+    contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>Orders</h2></div><div class="table-wrap"><table><thead><tr><th>Order ID</th><th>Customer Name</th><th>Phone No</th><th>Order Value</th><th>Order Date</th><th>Status</th></tr></thead><tbody><tr><td colspan="6">Loading orders…</td></tr></tbody></table><div class="table-footer" id="orders-table-footer"></div></div></section>`;
+    const body = contentRoot.querySelector('tbody');
+    try {
+      const orders = await orderRows();
+      if (!body.isConnected) return;
+      body.innerHTML = orders.length ? orders.map(order => `<tr><td>${escapeHtml(order.order_number || order.id.slice(0, 8))}</td><td>${escapeHtml(order.customer_name || '—')}</td><td>${escapeHtml(order.customer_phone || '—')}</td><td>₹${Number(order.total_amount || 0).toLocaleString('en-IN')}</td><td>${order.placed_at || order.created_at ? new Date(order.placed_at || order.created_at).toLocaleString('en-IN') : '—'}</td><td>${escapeHtml(order.status || '—')}</td></tr>`).join('') : '<tr><td colspan="6">No orders have been recorded yet.</td></tr>';
+      contentRoot.querySelector('#orders-table-footer').textContent = `${orders.length.toLocaleString('en-IN')} orders`;
+    } catch (error) {
+      if (body.isConnected) body.innerHTML = `<tr><td colspan="6">Orders could not be loaded: ${escapeHtml(error.message)}</td></tr>`;
+    }
+  };
+
   function renderProducts(query = '') {
     const needle = query.trim().toLowerCase();
     const filtered = catalog.filter(product => `${product.title} ${product.artist || ''} ${product.categories?.name || ''}`.toLowerCase().includes(needle));
@@ -534,5 +683,15 @@
       if (!currentUser) return;
       loadProducts().catch(error => console.error('Catalog refresh failed:', error.message));
     })
+    .subscribe();
+  const refreshVisibleData = () => {
+    if (!currentUser) return;
+    const activeSection = document.querySelector('.nav-item.active')?.dataset.section;
+    if (activeSection === 'dashboard') window.renderAdminDashboard?.();
+    if (activeSection === 'orders') window.renderAdminOrders?.();
+  };
+  supabase.channel('pancham-admin-dashboard-live')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, refreshVisibleData)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, refreshVisibleData)
     .subscribe();
 })();
