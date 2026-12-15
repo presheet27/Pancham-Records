@@ -548,12 +548,17 @@
         const seriesProducts = isArtists ? [] : catalog;
         body.innerHTML = rows.length ? rows.map(row => isArtists
         ? `<tr><td>${esc(row.id.slice(0,8))}</td><td>${esc(row.name)}</td><td><button class="row-danger" type="button" data-id="${row.id}">DELETE</button></td></tr>`
-        : (() => { const copies=seriesProducts.filter(product=>product.catalog_series_id===row.id); const latest=[...copies].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0]; return `<tr><td>${esc(row.id.slice(0,8))}</td><td>${esc(row.name || row.code)}</td><td>${copies.reduce((sum,item)=>sum+Number(item.stock_quantity||0),0)}</td><td>${copies.reduce((sum,item)=>sum+Number(item.sold_quantity||0),0)}</td><td>${esc(latest?.product_code || latest?.admin_product_number || '—')}</td><td><button class="row-danger" type="button" data-id="${row.id}">DELETE</button></td></tr>`; })()).join('') : `<tr><td colspan="${columnCount}">No ${title.toLowerCase()} have been added yet.</td></tr>`;
+        : (() => { const copies=seriesProducts.filter(product=>product.catalog_series_id===row.id); const latest=[...copies].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0]; return `<tr><td>${esc(row.code)}</td><td>${esc(row.name || row.code)}</td><td>${copies.reduce((sum,item)=>sum+Number(item.stock_quantity||0),0)}</td><td>${copies.reduce((sum,item)=>sum+Number(item.sold_quantity||0),0)}</td><td>${esc(latest?.product_code || latest?.admin_product_number || '—')}</td><td><button class="row-primary" type="button" data-series-open="${esc(row.code)}">OPEN</button></td></tr>`; })()).join('') : `<tr><td colspan="${columnCount}">No ${title.toLowerCase()} have been added yet.</td></tr>`;
         body.querySelectorAll('.row-danger').forEach(button => button.addEventListener('click', async () => {
           const row = rows.find(item => item.id === button.dataset.id);
           if (!row || !window.confirm(`Delete ${isArtists ? 'artist' : 'series'} “${isArtists ? row.name : row.code}”?`)) return;
           const { error: deleteError } = await supabase.from(table).delete().eq('id', row.id);
           if (deleteError) window.alert(deleteError.message); else load();
+        }));
+        body.querySelectorAll('[data-series-open]').forEach(button => button.addEventListener('click', () => {
+          const target = new URL('/series-details.html', window.location.origin);
+          target.searchParams.set('series', button.dataset.seriesOpen);
+          window.open(target.href, '_blank', 'noopener,noreferrer');
         }));
       } catch (error) {
         if (!body.isConnected) return;
