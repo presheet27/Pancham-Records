@@ -36,11 +36,14 @@
 @media(max-width:1100px){.header .wrap{gap:14px}.brand{flex-basis:190px}.main-nav{gap:10px;font-size:11px}.header-actions{gap:8px}}
 @media(max-width:820px){.main-nav{display:none}.header .wrap{min-height:66px}.brand{flex:1}.mobile-toggle{display:inline-flex}.testimonial-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pr-detail-layout{grid-template-columns:1fr}.pr-detail-cover{min-height:360px}.footer-grid{grid-template-columns:repeat(2,1fr);gap:30px}.footer-grid>div:first-child{grid-column:1/-1}}
 @media(max-width:600px){.testimonial-grid,.genre-grid{grid-template-columns:1fr 1fr;gap:10px}.testimonial-card{min-height:280px;padding:20px;border-radius:20px}.testimonial-modal{grid-template-columns:1fr;max-height:94vh;overflow:auto;border-radius:22px}.testimonial-modal-intro,.testimonial-modal form{padding:26px}.testimonial-modal-intro h3{margin-top:24px}.rating-stars button{font-size:32px}.testimonial-modal textarea{min-height:120px}.recent-sale-inner{width:calc(100% - 28px)}.pr-detail-page,.pr-login-page{padding:18px 0 44px}.pr-detail-layout{gap:12px}.pr-detail-gallery,.pr-detail-info,.pr-detail-block,.pr-login-card{padding:16px}.pr-detail-info h1{font-size:26px}.pr-about-grid{grid-template-columns:1fr 1fr}.pr-detail-cover{min-height:300px}.header-actions .country{display:none}}
-#pancham-site-header .brand{flex:0 1 190px;min-width:0!important}
+#pancham-site-header .brand{flex:0 0 auto;min-width:max-content!important}
 #pancham-site-header .brand-mark{flex-basis:38px}
-#pancham-site-header .brand-copy{flex:1;min-width:0}
-#pancham-site-header .brand-name{max-width:100%;font-size:clamp(16px,1.7vw,21px)!important}
-#pancham-site-header .header .wrap{gap:clamp(12px,2vw,30px)}
-#pancham-site-header .main-nav{gap:clamp(9px,1.4vw,20px);min-width:0}
-#pancham-site-header .header-actions{gap:clamp(7px,1vw,14px)}
-@media(max-width:1100px){#pancham-site-header .brand{flex:1 1 auto;min-width:0}#pancham-site-header .brand-name{max-width:none}#pancham-site-header .main-nav{display:none!important}#pancham-site-header .mobile-toggle{display:inline-flex!important}}
+#pancham-site-header .brand-copy{flex:0 0 auto;min-width:max-content}
+#pancham-site-header .brand-name{max-width:none!important;overflow:visible;text-overflow:clip;font-size:clamp(16px,1.7vw,21px)!important}
+#pancham-site-header .header .wrap{gap:clamp(8px,1.3vw,18px);flex-wrap:wrap}
+#pancham-site-header .main-nav{gap:clamp(6px,1vw,16px);min-width:0;flex-wrap:wrap}
+#pancham-site-header .header-actions{gap:clamp(8px,1.2vw,16px)}
+#pancham-site-header .country{display:block!important;appearance:none;min-width:58px;padding:5px 14px 5px 5px;border:0;border-radius:5px;background-color:transparent;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 6px) 50%,calc(100% - 2px) 50%;background-size:4px 4px,4px 4px;background-repeat:no-repeat;color:#f1f1ef;font-size:11px;font-weight:700;cursor:pointer}
+@media(max-width:1100px){#pancham-site-header .header{height:auto!important;min-height:72px}#pancham-site-header .header .wrap{padding-top:8px;padding-bottom:8px}#pancham-site-header .main-nav{display:flex!important;order:3;flex:1 0 100%;justify-content:center;gap:8px 18px;padding-top:8px;border-top:1px solid #ffffff24}#pancham-site-header .main-nav a{font-size:clamp(9px,1.05vw,11px)}}
+@media(max-width:820px){#pancham-site-header .header .wrap{min-height:0}#pancham-site-header .main-nav{justify-content:flex-start;gap:8px 14px}}
+@media(max-width:600px){#pancham-site-header .brand{gap:7px}#pancham-site-header .brand-mark{flex-basis:32px;width:32px;height:32px}#pancham-site-header .brand-name{font-size:16px!important}#pancham-site-header .header-actions{margin-left:auto;gap:12px}#pancham-site-header .header-actions .country{display:block!important;min-width:52px;font-size:10px}#pancham-site-header .action-icon{width:24px}#pancham-site-header .main-nav{gap:7px 12px}}
