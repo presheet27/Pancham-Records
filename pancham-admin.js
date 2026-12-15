@@ -529,26 +529,39 @@
     const isArtists = key === 'artists';
     const title = isArtists ? 'Artists' : 'Series';
     const table = isArtists ? 'artists' : 'catalog_series';
-    contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>${title}</h2><button id="lookup-add" class="section-action" type="button">ADD ${isArtists ? 'ARTIST' : 'SERIES'}</button></div><div class="table-wrap"><table><thead><tr>${(isArtists ? ['ID','Name','Action'] : ['ID','Series Name','Copies Available','Copies Sold','Latest Copy ID','Action']).map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody><tr><td colspan="6">Loading ${title.toLowerCase()}…</td></tr></tbody></table></div></section>`;
+    const columnCount = isArtists ? 3 : 6;
+    contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>${title}</h2><button id="lookup-add" class="section-action" type="button">ADD ${isArtists ? 'ARTIST' : 'SERIES'}</button></div><div class="table-wrap"><table><thead><tr>${(isArtists ? ['ID','Name','Action'] : ['ID','Series Name','Copies Available','Copies Sold','Latest Copy ID','Action']).map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody><tr><td colspan="${columnCount}">Loading ${title.toLowerCase()}…</td></tr></tbody></table></div></section>`;
     const body = contentRoot.querySelector('tbody');
     const load = async () => {
-      const { data, error } = await supabase.from(table).select('*').order(isArtists ? 'name' : 'code');
-      if (error) { body.innerHTML = `<tr><td colspan="5">${error.message}</td></tr>`; return; }
-      let seriesProducts = [];
-      if (!isArtists) {
-        const productsResult = await supabase.from('products').select('catalog_series_id,stock_quantity,sold_quantity,product_code,admin_product_number,created_at');
-        if (productsResult.error) { body.innerHTML = `<tr><td colspan="6">${productsResult.error.message}</td></tr>`; return; }
-        seriesProducts = productsResult.data || [];
-      }
-      body.innerHTML = data.length ? data.map(row => isArtists
+      body.innerHTML = `<tr><td colspan="${columnCount}">Loading ${title.toLowerCase()}…</td></tr>`;
+      const requestController = new AbortController();
+      const timeoutId = setTimeout(() => requestController.abort(), 12000);
+      try {
+        const { data, error } = await supabase.from(table)
+          .select(isArtists ? 'id,name' : 'id,code,name,is_active,next_serial_number')
+          .order(isArtists ? 'name' : 'code')
+          .abortSignal(requestController.signal);
+        if (error) throw error;
+        if (!body.isConnected) return;
+        const rows = data || [];
+        const seriesProducts = isArtists ? [] : catalog;
+        body.innerHTML = rows.length ? rows.map(row => isArtists
         ? `<tr><td>${esc(row.id.slice(0,8))}</td><td>${esc(row.name)}</td><td><button class="row-danger" type="button" data-id="${row.id}">DELETE</button></td></tr>`
-        : (() => { const copies=seriesProducts.filter(product=>product.catalog_series_id===row.id); const latest=[...copies].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0]; return `<tr><td>${esc(row.id.slice(0,8))}</td><td>${esc(row.code)}</td><td>${copies.reduce((sum,item)=>sum+Number(item.stock_quantity||0),0)}</td><td>${copies.reduce((sum,item)=>sum+Number(item.sold_quantity||0),0)}</td><td>${esc(latest?.product_code || latest?.admin_product_number || '—')}</td><td><button class="row-danger" type="button" data-id="${row.id}">DELETE</button></td></tr>`; })()).join('') : `<tr><td colspan="6">No ${title.toLowerCase()} have been added yet.</td></tr>`;
-      body.querySelectorAll('.row-danger').forEach(button => button.addEventListener('click', async () => {
-        const row = data.find(item => item.id === button.dataset.id);
-        if (!row || !window.confirm(`Delete ${isArtists ? 'artist' : 'series'} “${isArtists ? row.name : row.code}”?`)) return;
-        const { error: deleteError } = await supabase.from(table).delete().eq('id', row.id);
-        if (deleteError) window.alert(deleteError.message); else load();
-      }));
+        : (() => { const copies=seriesProducts.filter(product=>product.catalog_series_id===row.id); const latest=[...copies].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0]; return `<tr><td>${esc(row.id.slice(0,8))}</td><td>${esc(row.code)}</td><td>${copies.reduce((sum,item)=>sum+Number(item.stock_quantity||0),0)}</td><td>${copies.reduce((sum,item)=>sum+Number(item.sold_quantity||0),0)}</td><td>${esc(latest?.product_code || latest?.admin_product_number || '—')}</td><td><button class="row-danger" type="button" data-id="${row.id}">DELETE</button></td></tr>`; })()).join('') : `<tr><td colspan="${columnCount}">No ${title.toLowerCase()} have been added yet.</td></tr>`;
+        body.querySelectorAll('.row-danger').forEach(button => button.addEventListener('click', async () => {
+          const row = rows.find(item => item.id === button.dataset.id);
+          if (!row || !window.confirm(`Delete ${isArtists ? 'artist' : 'series'} “${isArtists ? row.name : row.code}”?`)) return;
+          const { error: deleteError } = await supabase.from(table).delete().eq('id', row.id);
+          if (deleteError) window.alert(deleteError.message); else load();
+        }));
+      } catch (error) {
+        if (!body.isConnected) return;
+        const message = requestController.signal.aborted ? 'The request timed out. Check your connection and retry.' : error.message || 'Please try again.';
+        body.innerHTML = `<tr><td colspan="${columnCount}">Could not load ${title.toLowerCase()}: ${esc(message)} <button type="button" data-lookup-retry>RETRY</button></td></tr>`;
+        body.querySelector('[data-lookup-retry]')?.addEventListener('click', load);
+      } finally {
+        clearTimeout(timeoutId);
+      }
     };
     contentRoot.querySelector('#lookup-add').addEventListener('click', async () => {
       if (isArtists) {
