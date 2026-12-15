@@ -96,98 +96,19 @@
     return message;
   }
 
-  async function loadAll(query) {
-    const rows = [];
-    for (let offset = 0; ; offset += 1000) {
-      const { data, error } = await query.range(offset, offset + 999);
-      if (error) throw error;
-      rows.push(...(data || []));
-      if (!data || data.length < 1000) return rows;
-    }
-  }
-
-  function cleanSearch(question, words) {
-    let value = question.toLowerCase();
-    for (const word of words) value = value.replace(new RegExp(`\\b${word}\\b`, 'gi'), ' ');
-    return value.replace(/[^\p{L}\p{N}\s-]/gu, ' ').replace(/\s+/g, ' ').trim();
-  }
-
-  function formatDate(value) {
-    if (!value) return 'date unavailable';
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? String(value) : new Intl.DateTimeFormat('en-IN', { day:'2-digit', month:'short', year:'numeric' }).format(date);
-  }
-
   async function answerQuestion(supabase, question) {
-    const q = question.toLowerCase();
-    if (/\b(help|what can you|examples|how do i ask)\b/.test(q)) return 'Try questions like “How many active products?”, “Show low stock records”, “Find order PRWSI000123”, “Search products named Sholay”, “How many customers?”, or “Show PRN series totals”.';
-
-    if (/\b(series|catalogue id|catalogue number|series id|imported records)\b/.test(q)) {
-      const seriesRows = await loadAll(supabase.from('catalog_series').select('id,code,name').order('code'));
-      const requested = cleanSearch(q, ['how','many','what','is','are','the','show','find','lookup','look','up','tell','me','about','series','series id','catalogue','id','number','imported','records','record','data','details','total','available','sold','latest','copies','copy','for','in','of','please']);
-      const series = requested ? seriesRows.find(row => `${row.code} ${row.name || ''}`.toLowerCase().includes(requested)) || seriesRows.find(row => requested.split(' ').some(term => term.length > 1 && `${row.code} ${row.name || ''}`.toLowerCase().includes(term))) : null;
-      if (!series && !requested && /\b(how many|count|total|all)\b/.test(q)) return `There are ${formatNumber(seriesRows.length)} series: ${seriesRows.map(row => row.code).join(', ') || 'none'}.`;
-      if (!series) return `I couldn’t identify the series in that question. Available series: ${seriesRows.map(row => row.code).join(', ') || 'none'}. Ask, for example, “Show PRN series totals”.`;
-      const rows = await loadAll(supabase.from('series_records').select('catalogue_id,status,sale_status,order_date').eq('series_id', series.id).order('catalogue_id'));
-      const sold = rows.filter(row => String(row.status).toLowerCase() === 'sold').length;
-      const available = rows.filter(row => String(row.status).toLowerCase() === 'unsold').length;
-      const latest = rows.at(-1)?.catalogue_id || 'not available';
-      return `${series.name || series.code} (${series.code}) has ${formatNumber(rows.length)} imported records: ${formatNumber(sold)} sold and ${formatNumber(available)} unsold. Latest catalogue ID: ${latest}.`;
-    }
-
-    if (/\b(order|orders|shipment|shipments|delivery|deliveries|sales)\b/.test(q)) {
-      const rows = await loadAll(supabase.from('orders').select('order_number,status,customer_name,customer_phone,total_amount,placed_at,created_at').order('created_at', { ascending:false }));
-      const ref = q.match(/\b[A-Z]{2,8}\d{4,}\b/i)?.[0];
-      if (ref) {
-        const order = rows.find(row => String(row.order_number || '').toLowerCase() === ref.toLowerCase());
-        return order ? `Order ${order.order_number}: ${order.status || 'status unavailable'}, ${order.customer_name || 'customer not listed'}, ${formatMoney(order.total_amount)}, placed ${formatDate(order.placed_at || order.created_at)}.` : `I couldn’t find order ${ref}.`;
-      }
-      const status = ['pending','confirmed','processing','shipped','delivered','cancelled','canceled'].find(value => q.includes(value));
-      const term = cleanSearch(q, ['how','many','what','show','find','search','look','up','tell','me','about','order','orders','shipment','shipments','delivery','deliveries','sales','summarize','summary','total','count','number','all','overall','customer','name','phone','for','with','the','is','are','please']);
-      if (term && !status) {
-        const matches = rows.filter(row => `${row.order_number || ''} ${row.customer_name || ''} ${row.customer_phone || ''} ${row.status || ''}`.toLowerCase().includes(term));
-        return matches.length ? `Found ${formatNumber(matches.length)} order${matches.length === 1 ? '' : 's'} matching “${term}”:\n${matches.slice(0,10).map(row => `• ${row.order_number || 'Order ID unavailable'} · ${row.status || 'status unavailable'} · ${row.customer_name || 'customer not listed'} · ${formatMoney(row.total_amount)} · ${formatDate(row.placed_at || row.created_at)}`).join('\n')}${matches.length > 10 ? '\nShowing the first 10.' : ''}` : `No orders matched “${term}”.`;
-      }
-      const selected = status ? rows.filter(row => String(row.status || '').toLowerCase() === status) : rows;
-      const statusCounts = [...new Set(rows.map(row => String(row.status || 'unknown').toLowerCase()))].sort().map(value => `${value}: ${formatNumber(rows.filter(row => String(row.status || 'unknown').toLowerCase() === value).length)}`);
-      const revenue = selected.reduce((sum, row) => sum + Number(row.total_amount || 0), 0);
-      return `${status ? `${status[0].toUpperCase()}${status.slice(1)} ` : ''}orders: ${formatNumber(selected.length)}${status ? `, value ${formatMoney(revenue)}` : ''}. Status totals: ${statusCounts.join(' · ') || 'no orders recorded'}.`;
-    }
-
-    if (/\b(customer|customers|user|users|phone|registered|registration)\b/.test(q)) {
-      const rows = await loadAll(supabase.from('customers').select('full_name,phone,created_at').order('created_at', { ascending:false }));
-      const term = cleanSearch(q, ['how','many','show','find','search','customer','customers','user','users','phone','registered','registration','name','number','for','with','the','a','an','is','are','me','please']);
-      const matches = term ? rows.filter(row => `${row.full_name || ''} ${row.phone || ''}`.toLowerCase().includes(term)) : rows;
-      if (term) return matches.length ? `Found ${formatNumber(matches.length)} customer${matches.length === 1 ? '' : 's'} matching “${term}”:\n${matches.slice(0,10).map(row => `• ${row.full_name || 'Name unavailable'} · ${row.phone || 'phone unavailable'} · joined ${formatDate(row.created_at)}`).join('\n')}${matches.length > 10 ? '\nShowing the first 10.' : ''}` : `No customers matched “${term}”.`;
-      return `There are ${formatNumber(rows.length)} customer accounts in the database.`;
-    }
-
-    if (/\b(artist|artists|performer|performers|singer|singers|lyricist|lyricists|composer|composers)\b/.test(q)) {
-      const rows = await loadAll(supabase.from('artists').select('name').order('name'));
-      const term = cleanSearch(q, ['how','many','show','find','search','artist','artists','performer','performers','singer','singers','lyricist','lyricists','composer','composers','name','names','the','are','is','in','list','please']);
-      const matches = term ? rows.filter(row => String(row.name || '').toLowerCase().includes(term)) : rows;
-      return term ? (matches.length ? `Found ${formatNumber(matches.length)} artist name${matches.length === 1 ? '' : 's'} matching “${term}”: ${matches.slice(0,20).map(row => row.name).join(', ')}${matches.length > 20 ? ', …' : ''}.` : `No artist names matched “${term}”.`) : `There are ${formatNumber(rows.length)} artist names: ${rows.slice(0,30).map(row => row.name).join(', ')}${rows.length > 30 ? ', …' : ''}.`;
-    }
-
-    const productRows = await loadAll(supabase.from('products').select('admin_product_number,title,product_code,format,status,stock_quantity,sold_quantity,price,categories(name),catalog_series(code)').order('created_at', { ascending:false }));
-    const lowStock = /\b(low stock|running low|low inventory|out of stock|out-of-stock)\b/.test(q);
-    const activeOnly = /\b(active|visible|live)\b/.test(q) && !/inactive/.test(q);
-    const inactiveOnly = /\binactive\b/.test(q);
-    let filtered = productRows;
-    if (activeOnly) filtered = filtered.filter(row => String(row.status || '').toLowerCase() === 'active');
-    if (inactiveOnly) filtered = filtered.filter(row => String(row.status || '').toLowerCase() !== 'active');
-    if (lowStock) filtered = filtered.filter(row => Number(row.stock_quantity || 0) < 5);
-    const search = cleanSearch(q, ['how','many','what','show','find','search','look','up','tell','me','about','product','products','item','items','named','called','title','active','inactive','visible','live','stock','low','running','out','of','inventory','available','quantity','in','the','is','are','please','list','for']);
-    if (search) filtered = filtered.filter(row => `${row.title || ''} ${row.product_code || ''} ${row.admin_product_number || ''} ${row.format || ''} ${row.categories?.name || ''} ${row.catalog_series?.code || ''}`.toLowerCase().includes(search));
-    if (search || lowStock) {
-      const description = lowStock ? `Low stock (under 5 available): ${formatNumber(filtered.length)} product${filtered.length === 1 ? '' : 's'}` : `Matching products: ${formatNumber(filtered.length)}`;
-      if (!filtered.length) return `${description}. No matches found.`;
-      return `${description}.\n${filtered.slice(0,10).map(row => `• ${row.title || 'Untitled'} · ${row.product_code || `ID ${row.admin_product_number || '—'}`} · ${row.status || 'status unavailable'} · ${formatNumber(row.stock_quantity)} available · ${formatMoney(row.price)}`).join('\n')}${filtered.length > 10 ? '\nShowing the first 10 matches.' : ''}`;
-    }
-    const status = inactiveOnly ? 'inactive' : activeOnly ? 'active' : 'all';
-    const totals = filtered.reduce((result, row) => { result.stock += Number(row.stock_quantity || 0); result.sold += Number(row.sold_quantity || 0); return result; }, { stock:0, sold:0 });
-    const byStatus = productRows.reduce((result, row) => { const key = String(row.status || 'unknown').toLowerCase(); result[key] = (result[key] || 0) + 1; return result; }, {});
-    return `${status === 'all' ? 'Products' : `${status[0].toUpperCase()}${status.slice(1)} products`}: ${formatNumber(filtered.length)}. Available units: ${formatNumber(totals.stock)}; sold units: ${formatNumber(totals.sold)}. Product status totals: ${Object.entries(byStatus).map(([key,value]) => `${key}: ${formatNumber(value)}`).join(' · ')}.`;
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    const accessToken = sessionData.session?.access_token;
+    if (!accessToken) throw new Error('Your admin session expired. Sign in again.');
+    const response = await fetch('/api/admin-assistant', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ question })
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || 'The assistant could not fetch that data.');
+    return payload.answer || 'The assistant returned no answer.';
   }
 
   function unmount() {
