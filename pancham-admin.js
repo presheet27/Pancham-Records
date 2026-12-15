@@ -8,6 +8,21 @@
   const loginCard = document.querySelector('.login-card');
   let catalog = [];
   let currentUser = null;
+  let assistantScriptPromise;
+
+  async function enableAdminAssistant() {
+    if (!window.panchamAdminAssistant) {
+      if (!assistantScriptPromise) assistantScriptPromise = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = '/pancham-admin-assistant.js';
+        script.onload = resolve;
+        script.onerror = () => reject(new Error('Could not load the admin assistant.'));
+        document.head.append(script);
+      });
+      await assistantScriptPromise;
+    }
+    window.panchamAdminAssistant.mount(supabase);
+  }
 
   function showLogin(message = '') {
     dashboard.classList.add('hidden');
@@ -692,6 +707,8 @@
     }
     login.classList.add('hidden');
     dashboard.classList.remove('hidden');
+    try { await enableAdminAssistant(); }
+    catch (error) { console.warn(error.message); }
     try {
       await loadProducts(false);
       if (window.panchamRequestedSeries) {
@@ -734,6 +751,7 @@
   }, true);
 
   document.getElementById('sign-out').addEventListener('click', async () => {
+    window.panchamAdminAssistant?.unmount();
     await supabase.auth.signOut();
     currentUser = null;
     showLogin();
