@@ -485,7 +485,7 @@
         const requestedSeries = window.panchamRequestedSeries;
         window.panchamRequestedSeries = null;
         await window.renderAdminSeriesDetail(requestedSeries);
-      } else selectSection('dashboard');
+      } else selectSection('products');
     }
     catch (error) { showLogin(`Could not load products: ${error.message}`); }
   }

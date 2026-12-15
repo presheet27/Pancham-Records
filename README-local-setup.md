@@ -12,7 +12,7 @@ You can also open either HTML file directly, but the local server is recommended
 
 ## First admin sign-in
 
-The admin panel uses Supabase email and password sign-in. If you have not already done so:
+The admin panel uses Supabase email and password sign-in. The database currently has no admin users, so first:
 
 1. In Supabase, open **Authentication → Users** and create your admin account.
 2. In the Supabase SQL Editor, replace the email below with that account's email and run:
@@ -29,9 +29,7 @@ The existing Row Level Security rules allow the public website to read active pr
 
 ## Product publishing
 
-The full Add Product form saves its condition, catalogue, pricing, stock, people credits, language, tags, custom details, media and songs to `public.products`. Product images are uploaded to the public `product-images` Storage bucket and indexed in `public.product_images`. Only approved admins can upload images or change products. Products added from the form are active and appear on PR User; the storefront listens for product changes and refreshes automatically.
-
-The database additions are recorded in `supabase/migrations/20261203_restore_full_add_product_fields.sql`.
+Add or update a product in PR Admin. Set its status to **Active** to make it visible on PR User. The storefront listens for Supabase product changes and updates automatically. Images should be supplied as a public image URL in the Cover image URL field.
 
 ## Files
 
@@ -39,6 +37,6 @@ The database additions are recorded in `supabase/migrations/20261203_restore_ful
 - `PR Admin.html` — admin dashboard
 - `pancham-supabase.js` — shared Supabase client
 - `pancham-catalog.js` — storefront catalog display and live refresh
-- `pancham-admin.js` — admin sign-in, full product form saves, and catalog management
+- `pancham-admin.js` — admin sign-in, product editor, and catalog management
 - `server.mjs` and `start-local.ps1` — local launcher
 - `vercel.json` — serves PR User at the domain root
