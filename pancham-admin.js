@@ -530,6 +530,7 @@
     const title = isArtists ? 'Artists' : 'Series';
     const table = isArtists ? 'artists' : 'catalog_series';
     const columnCount = isArtists ? 3 : 6;
+    const esc = escapeHtml;
     contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>${title}</h2><button id="lookup-add" class="section-action" type="button">ADD ${isArtists ? 'ARTIST' : 'SERIES'}</button></div><div class="table-wrap"><table><thead><tr>${(isArtists ? ['ID','Name','Action'] : ['ID','Series Name','Copies Available','Copies Sold','Latest Copy ID','Action']).map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody><tr><td colspan="${columnCount}">Loading ${title.toLowerCase()}…</td></tr></tbody></table></div></section>`;
     const body = contentRoot.querySelector('tbody');
     const load = async () => {
@@ -547,7 +548,7 @@
         const seriesProducts = isArtists ? [] : catalog;
         body.innerHTML = rows.length ? rows.map(row => isArtists
         ? `<tr><td>${esc(row.id.slice(0,8))}</td><td>${esc(row.name)}</td><td><button class="row-danger" type="button" data-id="${row.id}">DELETE</button></td></tr>`
-        : (() => { const copies=seriesProducts.filter(product=>product.catalog_series_id===row.id); const latest=[...copies].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0]; return `<tr><td>${esc(row.id.slice(0,8))}</td><td>${esc(row.code)}</td><td>${copies.reduce((sum,item)=>sum+Number(item.stock_quantity||0),0)}</td><td>${copies.reduce((sum,item)=>sum+Number(item.sold_quantity||0),0)}</td><td>${esc(latest?.product_code || latest?.admin_product_number || '—')}</td><td><button class="row-danger" type="button" data-id="${row.id}">DELETE</button></td></tr>`; })()).join('') : `<tr><td colspan="${columnCount}">No ${title.toLowerCase()} have been added yet.</td></tr>`;
+        : (() => { const copies=seriesProducts.filter(product=>product.catalog_series_id===row.id); const latest=[...copies].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0]; return `<tr><td>${esc(row.id.slice(0,8))}</td><td>${esc(row.name || row.code)}</td><td>${copies.reduce((sum,item)=>sum+Number(item.stock_quantity||0),0)}</td><td>${copies.reduce((sum,item)=>sum+Number(item.sold_quantity||0),0)}</td><td>${esc(latest?.product_code || latest?.admin_product_number || '—')}</td><td><button class="row-danger" type="button" data-id="${row.id}">DELETE</button></td></tr>`; })()).join('') : `<tr><td colspan="${columnCount}">No ${title.toLowerCase()} have been added yet.</td></tr>`;
         body.querySelectorAll('.row-danger').forEach(button => button.addEventListener('click', async () => {
           const row = rows.find(item => item.id === button.dataset.id);
           if (!row || !window.confirm(`Delete ${isArtists ? 'artist' : 'series'} “${isArtists ? row.name : row.code}”?`)) return;
@@ -571,10 +572,39 @@
         const { error } = await supabase.from('artists').upsert({ name: name.trim() }, { onConflict: 'name', ignoreDuplicates: true });
         if (error) window.alert(error.message); else load();
       } else {
-        const code = window.prompt('Series code (for example PRO)');
-        if (!code?.trim()) return;
-        const { error } = await supabase.from('catalog_series').insert({ code: code.trim().toUpperCase(), name: code.trim().toUpperCase(), is_active: true });
-        if (error) window.alert(error.message); else load();
+        if (document.getElementById('pancham-series-editor')) return;
+        document.body.insertAdjacentHTML('beforeend', `<div id="pancham-series-editor" class="product-modal-backdrop"><section class="product-modal-window" role="dialog" aria-modal="true" aria-labelledby="pancham-series-title" style="width:min(520px,96vw);max-height:none"><header class="product-modal-header"><h2 id="pancham-series-title">Add Series</h2><button type="button" data-series-close aria-label="Close">×</button></header><form id="pancham-series-form" class="product-form" style="padding:22px"><label>Series ID<input name="code" maxlength="12" autocomplete="off" placeholder="For example PRO" required></label><label>Series name<input name="name" maxlength="80" autocomplete="off" placeholder="For example Pancham Records" required></label><p id="pancham-series-message" role="status" style="margin:0;color:#b42318"></p><div style="display:flex;justify-content:flex-end;gap:10px"><button type="button" class="section-action" data-series-close>Cancel</button><button type="submit" class="section-action solid">ADD SERIES</button></div></form></section></div>`);
+        const editor = document.getElementById('pancham-series-editor');
+        const seriesForm = editor.querySelector('#pancham-series-form');
+        const codeInput = seriesForm.elements.code;
+        const nameInput = seriesForm.elements.name;
+        const message = seriesForm.querySelector('#pancham-series-message');
+        const close = () => editor.remove();
+        editor.querySelectorAll('[data-series-close]').forEach(button => button.addEventListener('click', close));
+        editor.addEventListener('click', event => { if (event.target === editor) close(); });
+        codeInput.addEventListener('input', () => { codeInput.value = codeInput.value.toUpperCase().replace(/\s+/g, ''); });
+        seriesForm.addEventListener('submit', async event => {
+          event.preventDefault();
+          const code = codeInput.value.trim().toUpperCase();
+          const name = nameInput.value.trim();
+          if (!/^[A-Z0-9_-]{2,12}$/.test(code)) { message.textContent = 'Use 2–12 letters, numbers, hyphens, or underscores for the Series ID.'; codeInput.focus(); return; }
+          if (name.length < 2) { message.textContent = 'Enter a series name with at least 2 characters.'; nameInput.focus(); return; }
+          const submit = seriesForm.querySelector('[type="submit"]');
+          submit.disabled = true;
+          message.textContent = 'Saving series…';
+          message.style.color = '#52647a';
+          try {
+            const { error } = await supabase.from('catalog_series').insert({ code, name, is_active: true });
+            if (error) throw error;
+            close();
+            await load();
+          } catch (error) {
+            message.textContent = error.message || 'Could not add this series.';
+            message.style.color = '#b42318';
+            submit.disabled = false;
+          }
+        });
+        codeInput.focus();
       }
     });
     load();
