@@ -44,18 +44,16 @@ button { cursor: pointer; }
 .primary-button:hover { filter: brightness(.97); }
 
 .dashboard-view { min-height: 100vh; display: flex; background: var(--canvas); }
-.sidebar { width: 205px; flex: 0 0 205px; min-height: 100vh; padding: 25px 12px 20px; display: flex; flex-direction: column; background: linear-gradient(180deg, #414149 0%, #1e1e24 100%); color: white; }
-.brand-block { min-height: 77px; display: flex; align-items: center; gap: 11px; padding: 0 46px; border-bottom: 1px solid rgba(255,255,255,.11); }
-.brand-name { font-size: 17px; font-weight: 800; white-space: nowrap; }
-.record-mark { width: 27px; height: 34px; position: relative; border-radius: 50% 50% 46% 46%; background: repeating-radial-gradient(circle at 48% 36%, #0b0b0d 0 2px, #222328 2px 3px, #050507 4px 5px); box-shadow: 0 1px 3px #000; }
-.record-mark::after { content: ""; position: absolute; width: 8px; height: 8px; left: 9px; top: 9px; border-radius: 50%; background: #f0502f; }
-.record-mark span { position: absolute; width: 7px; height: 17px; bottom: -2px; right: -4px; background: #e9502f; border-radius: 0 6px 0 0; transform: rotate(-16deg); }
-.sidebar-nav { padding: 23px 0; display: grid; gap: 5px; }
-.nav-item { display: flex; align-items: center; gap: 11px; width: 100%; padding: 16px 8px; border: 0; border-radius: 9px; background: transparent; color: #f4f4f6; text-align: left; font-size: 16px; }
+.sidebar { width: 205px; flex: 0 0 205px; min-height: 100vh; padding: 16px 10px 12px; display: flex; flex-direction: column; background: linear-gradient(180deg, #414149 0%, #1e1e24 100%); color: white; }
+.brand-block { min-height: 68px; display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 0 2px; border-bottom: 1px solid rgba(255,255,255,.11); }
+.brand-logo { display: block; flex: 0 0 30px; width: 30px; height: 30px; padding: 3px; object-fit: contain; border-radius: 50%; background: #f1f3f7; }
+.brand-name { min-width: 0; color: #fff; font-size: 13px; line-height: 1.2; font-weight: 800; white-space: nowrap; }
+.sidebar-nav { min-height: 0; padding: 12px 0; display: flex; flex: 1; flex-direction: column; justify-content: space-evenly; gap: 3px; overflow-y: auto; }
+.nav-item { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; width: 100%; min-height: 37px; padding: 8px 7px; border: 0; border-radius: 9px; background: transparent; color: #f4f4f6; text-align: left; font-size: 14px; }
 .nav-item:hover, .nav-item.active { background: rgba(255,255,255,.09); }
 .nav-item.active { box-shadow: inset 3px 0 var(--blue); }
-.nav-icon { width: 22px; text-align: center; font-size: 20px; color: #f8f8fa; }
-.sign-out-button { min-height: 51px; margin: auto 20px 0; background: linear-gradient(135deg, #2f8ded, #2680e4); box-shadow: 0 5px 9px rgba(29, 112, 215, .28); }
+.nav-icon { width: 24px; flex: 0 0 24px; text-align: left; font-size: 19px; color: #f8f8fa; }
+.sign-out-button { width: 100%; min-height: 45px; margin: auto 0 0; background: linear-gradient(135deg, #2f8ded, #2680e4); box-shadow: 0 5px 9px rgba(29, 112, 215, .28); }
 .main-area { min-width: 0; flex: 1; }
 .topbar { display: flex; align-items: center; justify-content: space-between; padding: 41px 60px 0; color: #1f4d82; }
 .breadcrumbs { display: flex; align-items: center; gap: 13px; font-size: 18px; }
@@ -178,13 +176,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .pink-button { display:block; margin:16px 0 0 auto; border:0; border-radius:8px; padding:14px 24px; color:#fff; background:#ed1761; font-weight:800; }
 .file-label { display:grid; gap:12px; color:#687895; }
 .form-submit { display:flex; justify-content:flex-end; }
-.sidebar { position:sticky; top:0; height:100vh; min-height:0; }
-.sidebar-nav { padding:12px 0; gap:1px; flex:1; align-content:space-evenly; }
-.nav-item { padding-top:clamp(8px,1.5vh,14px); padding-bottom:clamp(8px,1.5vh,14px); font-size:clamp(12px,1.1vw,15px); }
-.brand-block { min-height:64px; }
-.sidebar { width:var(--admin-sidebar-width, 205px); flex:0 0 var(--admin-sidebar-width, 205px); position:sticky; top:0; height:100vh; min-height:100vh; align-self:flex-start; }
-.brand-block { justify-content:center; padding:0 10px; text-align:center; }
-.brand-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sidebar { width:var(--admin-sidebar-width, 205px); flex:0 0 var(--admin-sidebar-width, 205px); position:sticky; top:12px; height:calc(100vh - 24px); min-height:0; margin:12px 0 12px 12px; align-self:flex-start; border-radius:16px; box-shadow:0 10px 26px rgba(22,26,36,.17); }
 .active-pill { background:#39a859; }
 .inactive-pill { display:inline-flex; padding:4px 8px; color:#fff; background:#dc4040; border-radius:14px; font-size:11px; font-weight:800; }
 .product-actions { white-space:nowrap; }
@@ -273,7 +265,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .dashboard-data-status { margin:0; color:#a63d36; font-size:13px; }
 @media(max-width:1050px){.admin-dash-columns{grid-template-columns:1fr}.admin-dash-side{grid-template-columns:1fr 1fr}.admin-dash-profile{grid-column:1/-1}}
 @media(max-width:700px){.admin-metric-grid{grid-template-columns:1fr}.admin-dash-side,.admin-dash-bottom{grid-template-columns:1fr}.genre-distribution{grid-template-columns:1fr 1fr}}
-.sign-out-button { min-height:43px; margin-left:12px; margin-right:12px; font-size:12px; }
+.sign-out-button { min-height:43px; font-size:12px; }
 .compact-action,.pink-button { padding:10px 17px; font-size:12px; }
 .search-select,.language-select { position:relative; }
 .select-menu { position:absolute; z-index:5; top:100%; left:0; right:0; max-height:240px; overflow:auto; background:white; border:1px solid #d3d9e3; border-radius:0 0 8px 8px; box-shadow:0 8px 18px #17243a20; }
@@ -345,12 +337,11 @@ th { position:relative; }
 @media(max-width:600px) { .pancham-track { grid-template-columns:1fr; } }
 
 @media (max-width: 900px) {
-  .brand-block { padding: 0 20px; }
   .topbar { padding-left: 30px; padding-right: 30px; }
   .page-content { padding-left: 30px; padding-right: 30px; }
 }
 @media (max-width: 680px) {
-  .sidebar { position: fixed; z-index: 3; transform: translateX(-100%); transition: transform .2s ease; }
+  .sidebar { position: fixed; z-index: 3; top: 12px; left: 12px; height: calc(100vh - 24px); margin: 0; transform: translateX(calc(-100% - 18px)); transition: transform .2s ease; }
   .sidebar.open { transform: translateX(0); }
   .mobile-menu { display: inline-block; }
   .topbar { padding: 24px 20px 0; }
@@ -367,7 +358,6 @@ th { position:relative; }
 
 /* Keep navigation and actions reachable as browser zoom changes the CSS viewport. */
 @media (max-width: 1100px) {
-  .brand-block { padding: 0 12px; }
   .topbar { padding-left: clamp(20px, 3vw, 40px); padding-right: clamp(20px, 3vw, 40px); }
   .page-content { padding-left: clamp(20px, 3vw, 40px); padding-right: clamp(20px, 3vw, 40px); }
   .panel { min-width: 0; }
@@ -403,7 +393,7 @@ th { position:relative; }
       <section id="dashboard-view" class="dashboard-view hidden" aria-label="Admin dashboard">
         <aside class="sidebar">
           <div class="brand-block">
-            <div class="record-mark" aria-hidden="true"><span></span></div>
+            <img class="brand-logo" src="/assets/pancham-records-mark.png" alt="" />
             <div class="brand-name">Pancham Records</div>
           </div>
           <nav id="sidebar-nav" class="sidebar-nav" aria-label="Dashboard sections"></nav>
