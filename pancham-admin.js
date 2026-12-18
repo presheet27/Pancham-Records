@@ -126,7 +126,7 @@
             cover_image_url: row.cover_image_url, description: row.description, max_quantity: row.max_quantity,
             country: row.country, language: row.language, product_tag: row.product_tag,
             catalog_series_id: row.series_code ? seriesIds.get(row.series_code.toLowerCase()) : null,
-            free_courier_charge: false, product_details: [], media_count: 0, media: [], is_featured: false,
+            free_courier_charge: row.free_courier_charge, product_details: row.product_details, media_count: row.media_count, media: row.media, is_featured: row.is_featured,
             status: row.status, currency: 'INR'
           };
         });
@@ -149,6 +149,41 @@
       setImportLock(false);
       if (button) button.disabled = false;
       if (fileInput) fileInput.value = '';
+    }
+  }
+
+  async function exportProducts(button) {
+    button.disabled = true;
+    const originalLabel = button.textContent;
+    button.textContent = 'EXPORTING…';
+    try {
+      const { data, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = data?.session?.access_token;
+      if (sessionError || !accessToken) throw new Error('Your admin session has expired. Sign in again, then export.');
+      const response = await fetch('/api/admin-products-export', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ search: document.getElementById('product-search')?.value || '' })
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.error || `The Products file could not be created (HTTP ${response.status}). Check your connection and try again.`);
+      }
+      const file = await response.blob();
+      const objectUrl = URL.createObjectURL(file);
+      const download = document.createElement('a');
+      const disposition = response.headers.get('Content-Disposition') || '';
+      const fileName = disposition.match(/filename="?([^";]+)"?/i)?.[1] || `Pancham-Products-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      download.href = objectUrl;
+      download.download = fileName;
+      document.body.append(download);
+      download.click();
+      download.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch (error) {
+      window.alert(error.message || 'Products could not be exported. Check your connection and try again.');
+    } finally {
+      button.disabled = false;
+      button.textContent = originalLabel;
     }
   }
 
@@ -365,9 +400,10 @@
       const title = String(p.name).replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[char]);
       return `<tr><td>${code}</td><td><span class="${p.status === 'ACTIVE' ? 'active-pill' : 'inactive-pill'}">${p.status}</span></td><td>${title}</td><td>${p.type}</td><td>${p.category}</td><td>${p.price.replace('₹','')}</td><td>${p.mrp.replace('₹','')}</td><td>${p.available}</td><td>${p.sold}</td><td class="product-actions"><button class="product-open" type="button" data-product-edit="${product.id}">OPEN</button><button class="product-duplicate" type="button" data-product-copy="${product.id}">DUPLICATE</button></td></tr>`;
     }).join('') : '<tr><td colspan="10">No products in Supabase yet. Use ADD PRODUCT to create the first listing.</td></tr>';
-    contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>Products</h2><div class="header-actions"><input id="product-search" class="search-input" type="search" placeholder="Search by Title..." value="${query.replace(/[&<>"']/g, '')}" /><div class="import-tool"><button id="product-import-trigger" class="section-action" type="button">IMPORT</button><input id="product-import-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden><progress id="product-import-progress" max="100" value="0" hidden></progress><small id="product-import-status" role="status" aria-live="polite"></small></div><button id="add-product" class="section-action" type="button">ADD PRODUCT</button></div></div><div class="table-wrap"><table><thead><tr>${['Product ID','Status','Name','Product Type','Category','Selling Price','MRP','Available','Sold','Action'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
+    contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>Products</h2><div class="header-actions"><input id="product-search" class="search-input" type="search" placeholder="Search by Title..." value="${query.replace(/[&<>"']/g, '')}" /><div class="import-tool"><button id="product-import-trigger" class="section-action" type="button">IMPORT</button><input id="product-import-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden><progress id="product-import-progress" max="100" value="0" hidden></progress><small id="product-import-status" role="status" aria-live="polite"></small></div><button id="products-export-button" class="section-action" type="button">EXPORT EXCEL</button><button id="add-product" class="section-action" type="button">ADD PRODUCT</button></div></div><div class="table-wrap"><table><thead><tr>${['Product ID','Status','Name','Product Type','Category','Selling Price','MRP','Available','Sold','Action'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
     document.getElementById('product-search').addEventListener('input', event => renderProducts(event.target.value));
     document.getElementById('add-product').addEventListener('click', () => openProductEditor());
+    document.getElementById('products-export-button').addEventListener('click', event => exportProducts(event.currentTarget));
     const productImportFile = document.getElementById('product-import-file');
     document.getElementById('product-import-trigger').addEventListener('click', () => productImportFile.click());
     productImportFile.addEventListener('change', () => {
