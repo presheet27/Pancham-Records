@@ -9,6 +9,148 @@
   let catalog = [];
   let currentUser = null;
   let assistantScriptPromise;
+  let activeImport = null;
+
+  function setImportLock(locked) {
+    document.querySelectorAll('.sidebar .nav-item, #sign-out').forEach(control => { control.disabled = locked; });
+    if (locked) {
+      window.addEventListener('beforeunload', preventImportExit);
+      window.addEventListener('popstate', preventImportBack);
+      history.pushState({ panchamImportGuard: true }, '', location.href);
+    } else {
+      window.removeEventListener('beforeunload', preventImportExit);
+      window.removeEventListener('popstate', preventImportBack);
+      if (history.state?.panchamImportGuard) history.replaceState(null, '', location.href);
+    }
+  }
+  function preventImportExit(event) { event.preventDefault(); event.returnValue = ''; }
+  function preventImportBack() {
+    if (activeImport) history.pushState({ panchamImportGuard: true }, '', location.href);
+  }
+  window.addEventListener('click', event => {
+    if (!activeImport) return;
+    const blocked = event.target.closest('.sidebar .nav-item, #sign-out');
+    if (!blocked) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+
+  async function runImport({ importType, file, button, fileInput, progress, status, seriesId = null }) {
+    if (activeImport) return;
+    let progressValue = 0;
+    const update = (value, message, kind = '') => {
+      progressValue = value;
+      if (progress) { progress.hidden = false; progress.value = value; }
+      if (status) { status.textContent = message; status.dataset.state = kind; }
+    };
+    if (importType === 'series' && !seriesId) {
+      update(0, 'Choose the destination series before importing.', 'error');
+      if (fileInput) fileInput.value = '';
+      return;
+    }
+    activeImport = { type: importType };
+    if (button) button.disabled = true;
+    setImportLock(true);
+    update(3, `Checking ${file.name}…`);
+    let completedRows = 0;
+    let totalRows = 0;
+    try {
+      const sessionResult = await supabase.auth.getSession();
+      const accessToken = sessionResult.data?.session?.access_token;
+      if (sessionResult.error || !accessToken) throw new Error('Your admin session has expired. Sign in again, then retry the import.');
+      const fileBase64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('The browser could not read this file. Choose it again or save a fresh .xlsx copy.'));
+        reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+        reader.readAsDataURL(file);
+      });
+      const response = await fetch('/api/admin-import-preview', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ importType, fileName: file.name, fileBase64 })
+      });
+      const preview = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(preview.error || (response.status === 413 ? 'The upload is too large for the import service. Keep the .xlsx workbook under 3 MB, remove unused sheets or images, and retry.' : `Workbook validation failed (HTTP ${response.status}). Check your connection and try again.`));
+      const rows = preview.rows || [];
+      totalRows = rows.length;
+      if (!totalRows) throw new Error('No data rows were found. Add records below the column headings and try again.');
+
+      if (importType === 'series') {
+        const records = rows.map(({ rowNumber, ...row }) => ({ ...row, series_id: seriesId }));
+        const batchSize = 100;
+        for (let offset = 0; offset < records.length; offset += batchSize) {
+          const batch = records.slice(offset, offset + batchSize);
+          const { error } = await supabase.from('series_records').upsert(batch, { onConflict: 'series_id,catalogue_id', ignoreDuplicates: true });
+          if (error) throw new Error(`Database rejected Series records ${offset + 1}–${Math.min(offset + batch.length, totalRows)}: ${error.message}. Check the Series table permissions and column types, then retry the remaining rows.`);
+          completedRows += batch.length;
+          update(10 + Math.round((completedRows / totalRows) * 88), `Importing Series records: ${completedRows.toLocaleString()} of ${totalRows.toLocaleString()}…`);
+        }
+      } else {
+        const duplicateCodes = new Set();
+        for (let offset = 0; offset < rows.length; offset += 400) {
+          const codes = rows.slice(offset, offset + 400).map(row => row.product_code);
+          const { data, error } = await supabase.from('products').select('product_code').in('product_code', codes);
+          if (error) throw new Error(`Could not check existing catalogue IDs: ${error.message}. Check your connection and try again; no product rows have been imported yet.`);
+          for (const product of data || []) duplicateCodes.add(product.product_code);
+        }
+        if (duplicateCodes.size) throw new Error(`These catalogue IDs already exist in Products: ${[...duplicateCodes].slice(0, 12).join(', ')}${duplicateCodes.size > 12 ? ', …' : ''}. Remove or change those rows in Excel before retrying. No products have been imported.`);
+
+        const seriesCodes = [...new Set(rows.map(row => row.series_code).filter(Boolean))];
+        const seriesIds = new Map();
+        for (const code of seriesCodes) {
+          const { data, error } = await supabase.from('catalog_series').select('id').eq('code', code).maybeSingle();
+          if (error) throw new Error(`Could not find Series “${code}”: ${error.message}. Check the Series list and retry; no products have been imported yet.`);
+          if (!data) throw new Error(`Series “${code}” is not in the Series list. Add the series first or correct the Series ID in Excel. No products have been imported yet.`);
+          seriesIds.set(code.toLowerCase(), data.id);
+        }
+        const { data: categories, error: categoriesError } = await supabase.from('categories').select('id,name,slug');
+        if (categoriesError) throw new Error(`Could not load product categories: ${categoriesError.message}. Check your connection and retry; no products have been imported yet.`);
+        const categoryIds = new Map((categories || []).map(category => [category.name.trim().toLowerCase(), category.id]));
+        const neededCategories = [...new Set(rows.map(row => row.category).filter(Boolean))];
+        for (const name of neededCategories) {
+          if (categoryIds.has(name.toLowerCase())) continue;
+          const slug = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+          const { data, error } = await supabase.from('categories').insert({ name, slug }).select('id').single();
+          if (error) throw new Error(`Could not create category “${name}”: ${error.message}. Create or correct this category in the database, then retry. No products have been imported yet.`);
+          categoryIds.set(name.toLowerCase(), data.id);
+        }
+        const records = rows.map(({ rowNumber, _rowError, ...row }) => {
+          const slugBase = row.title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+          return {
+            title: row.title, slug: `${slugBase}-${row.product_code.toLowerCase()}`,
+            product_code: row.product_code, condition_type: row.condition_type,
+            condition_of_cover: row.condition_of_cover, condition_of_record: row.condition_of_record,
+            artist: row.artists.join(', ') || null, artists: row.artists, lyricists: row.lyricists, music_directors: row.music_directors,
+            record_label: row.record_label, release_year: row.release_year, format: row.format,
+            category_id: row.category ? categoryIds.get(row.category.toLowerCase()) : null,
+            price: row.price, compare_at_price: row.compare_at_price, stock_quantity: row.stock_quantity,
+            cover_image_url: row.cover_image_url, description: row.description, max_quantity: row.max_quantity,
+            country: row.country, language: row.language, product_tag: row.product_tag,
+            catalog_series_id: row.series_code ? seriesIds.get(row.series_code.toLowerCase()) : null,
+            free_courier_charge: false, product_details: [], media_count: 0, media: [], is_featured: false,
+            status: row.status, currency: 'INR'
+          };
+        });
+        const batchSize = 50;
+        for (let offset = 0; offset < records.length; offset += batchSize) {
+          const batch = records.slice(offset, offset + batchSize);
+          const { error } = await supabase.from('products').insert(batch);
+          if (error) throw new Error(`Database rejected product rows ${offset + 1}–${Math.min(offset + batch.length, totalRows)}: ${error.message}. Fix the listed rows or database issue, then import only rows that are not already present.`);
+          completedRows += batch.length;
+          update(10 + Math.round((completedRows / totalRows) * 88), `Importing products: ${completedRows.toLocaleString()} of ${totalRows.toLocaleString()}…`);
+        }
+      }
+      update(100, 'Data Imported Successfully. Refresh page to view changes.', 'success');
+    } catch (error) {
+      const message = error.message || 'The import failed. Check the workbook and your connection, then try again.';
+      const partial = completedRows ? ` ${completedRows.toLocaleString()} of ${totalRows.toLocaleString()} rows were saved before the failure.` : '';
+      update(progressValue, `${message}${partial}`, 'error');
+    } finally {
+      activeImport = null;
+      setImportLock(false);
+      if (button) button.disabled = false;
+      if (fileInput) fileInput.value = '';
+    }
+  }
 
   async function enableAdminAssistant() {
     if (!window.panchamAdminAssistant) {
@@ -214,6 +356,7 @@
   };
 
   function renderProducts(query = '') {
+    if (activeImport?.type === 'products') return;
     const needle = query.trim().toLowerCase();
     const filtered = catalog.filter(product => `${product.title} ${product.artist || ''} ${product.categories?.name || ''}`.toLowerCase().includes(needle));
     const rows = filtered.length ? filtered.map((product,index) => {
@@ -222,9 +365,15 @@
       const title = String(p.name).replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[char]);
       return `<tr><td>${code}</td><td><span class="${p.status === 'ACTIVE' ? 'active-pill' : 'inactive-pill'}">${p.status}</span></td><td>${title}</td><td>${p.type}</td><td>${p.category}</td><td>${p.price.replace('₹','')}</td><td>${p.mrp.replace('₹','')}</td><td>${p.available}</td><td>${p.sold}</td><td class="product-actions"><button class="product-open" type="button" data-product-edit="${product.id}">OPEN</button><button class="product-duplicate" type="button" data-product-copy="${product.id}">DUPLICATE</button></td></tr>`;
     }).join('') : '<tr><td colspan="10">No products in Supabase yet. Use ADD PRODUCT to create the first listing.</td></tr>';
-    contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>Products</h2><div class="header-actions"><input id="product-search" class="search-input" type="search" placeholder="Search by Title..." value="${query.replace(/[&<>"']/g, '')}" /><button id="add-product" class="section-action" type="button">ADD PRODUCT</button></div></div><div class="table-wrap"><table><thead><tr>${['Product ID','Status','Name','Product Type','Category','Selling Price','MRP','Available','Sold','Action'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
+    contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>Products</h2><div class="header-actions"><input id="product-search" class="search-input" type="search" placeholder="Search by Title..." value="${query.replace(/[&<>"']/g, '')}" /><div class="import-tool"><button id="product-import-trigger" class="section-action" type="button">IMPORT</button><input id="product-import-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden><progress id="product-import-progress" max="100" value="0" hidden></progress><small id="product-import-status" role="status" aria-live="polite"></small></div><button id="add-product" class="section-action" type="button">ADD PRODUCT</button></div></div><div class="table-wrap"><table><thead><tr>${['Product ID','Status','Name','Product Type','Category','Selling Price','MRP','Available','Sold','Action'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
     document.getElementById('product-search').addEventListener('input', event => renderProducts(event.target.value));
     document.getElementById('add-product').addEventListener('click', () => openProductEditor());
+    const productImportFile = document.getElementById('product-import-file');
+    document.getElementById('product-import-trigger').addEventListener('click', () => productImportFile.click());
+    productImportFile.addEventListener('change', () => {
+      const file = productImportFile.files?.[0];
+      if (file) runImport({ importType: 'products', file, button: document.getElementById('product-import-trigger'), fileInput: productImportFile, progress: document.getElementById('product-import-progress'), status: document.getElementById('product-import-status') });
+    });
     contentRoot.querySelectorAll('[data-product-edit]').forEach(button => button.addEventListener('click', () => {
       const product = catalog.find(item => item.id === button.dataset.productEdit);
       if (product) openProductEditor(product);
@@ -555,7 +704,7 @@
       while (codes.has(code)) code = String(++next).padStart(2, '0');
       return code;
     };
-    contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>${title}</h2><button id="lookup-add" class="section-action" type="button">ADD ${isArtists ? 'ARTIST' : 'SERIES'}</button></div><div class="table-wrap"><table><thead><tr>${(isArtists ? ['ID','Name','Action'] : ['ID','Series Name','Copies Available','Copies Sold','Latest Copy ID','Action']).map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody><tr><td colspan="${columnCount}">Loading ${title.toLowerCase()}…</td></tr></tbody></table></div></section>`;
+    contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>${title}</h2><div class="header-actions">${isArtists ? '' : `<select id="series-import-target" aria-label="Choose destination series"><option value="">Select destination series</option></select><div class="import-tool"><button id="series-import-trigger" class="section-action" type="button">IMPORT</button><input id="series-import-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden><progress id="series-import-progress" max="100" value="0" hidden></progress><small id="series-import-status" role="status" aria-live="polite"></small></div>`}<button id="lookup-add" class="section-action" type="button">ADD ${isArtists ? 'ARTIST' : 'SERIES'}</button></div></div><div class="table-wrap"><table><thead><tr>${(isArtists ? ['ID','Name','Action'] : ['ID','Series Name','Copies Available','Copies Sold','Latest Copy ID','Action']).map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody><tr><td colspan="${columnCount}">Loading ${title.toLowerCase()}…</td></tr></tbody></table></div></section>`;
     const body = contentRoot.querySelector('tbody');
     const load = async () => {
       body.innerHTML = `<tr><td colspan="${columnCount}">Loading ${title.toLowerCase()}…</td></tr>`;
@@ -569,7 +718,11 @@
         if (error) throw error;
         if (!body.isConnected) return;
         const rows = data || [];
-        if (!isArtists) currentSeriesRows = rows;
+        if (!isArtists) {
+          currentSeriesRows = rows;
+          const target = contentRoot.querySelector('#series-import-target');
+          if (target) target.innerHTML = `<option value="">Select destination series</option>${rows.map(row => `<option value="${esc(row.id)}">${esc(row.code)} — ${esc(row.name || row.code)}</option>`).join('')}`;
+        }
         const seriesProducts = isArtists ? [] : catalog;
         const importedBySeries = new Map();
         if (!isArtists) {
@@ -620,6 +773,22 @@
         clearTimeout(timeoutId);
       }
     };
+    if (!isArtists) {
+      const seriesFile = contentRoot.querySelector('#series-import-file');
+      contentRoot.querySelector('#series-import-trigger').addEventListener('click', () => {
+        if (!contentRoot.querySelector('#series-import-target').value) {
+          const status = contentRoot.querySelector('#series-import-status');
+          status.textContent = 'Choose the destination series before importing.';
+          status.dataset.state = 'error';
+          return;
+        }
+        seriesFile.click();
+      });
+      seriesFile.addEventListener('change', () => {
+        const file = seriesFile.files?.[0];
+        if (file) runImport({ importType: 'series', file, button: contentRoot.querySelector('#series-import-trigger'), fileInput: seriesFile, progress: contentRoot.querySelector('#series-import-progress'), status: contentRoot.querySelector('#series-import-status'), seriesId: contentRoot.querySelector('#series-import-target').value });
+      });
+    }
     contentRoot.querySelector('#lookup-add').addEventListener('click', async () => {
       if (isArtists) {
         const name = window.prompt('Artist name');
