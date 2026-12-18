@@ -49,7 +49,7 @@
       panel.innerHTML = `
         <header class="pa-head"><div class="pa-head-title"><span class="pa-head-icon" aria-hidden="true">✦</span><div><h2>Admin Assistant</h2><p>Answers from your live workspace data</p></div></div><button type="button" class="pa-close" aria-label="Close assistant">×</button></header>
         <div class="pa-messages" id="pancham-assistant-messages" aria-live="polite"></div>
-        <div class="pa-composer"><div class="pa-suggestions"><button type="button" class="pa-suggestion">How many products are active?</button><button type="button" class="pa-suggestion">Show low stock products</button><button type="button" class="pa-suggestion">Summarize orders</button><button type="button" class="pa-suggestion">Show PRN series totals</button></div><form class="pa-form"><label class="sr-only" for="pancham-assistant-input">Ask a question</label><input id="pancham-assistant-input" class="pa-input" autocomplete="off" placeholder="Ask about products, orders, or series…"><button class="pa-send" type="submit">Send</button></form><p class="pa-footnote">Read-only assistant · Uses the data your admin account can access</p></div>`;
+        <div class="pa-composer"><div class="pa-suggestions"><button type="button" class="pa-suggestion">How many products are active?</button><button type="button" class="pa-suggestion">Show low stock products</button><button type="button" class="pa-suggestion">Summarize orders by status</button><button type="button" class="pa-suggestion">Show saved series names</button><button type="button" class="pa-suggestion">Show PRN series records</button><button type="button" class="pa-suggestion">Summarize this month on the dashboard</button><button type="button" class="pa-suggestion">Find product details for Duniya Meri Jeb Mein</button></div><form class="pa-form"><label class="sr-only" for="pancham-assistant-input">Ask a question</label><input id="pancham-assistant-input" class="pa-input" autocomplete="off" placeholder="Ask about products, orders, or series…"><button class="pa-send" type="submit">Send</button></form><p class="pa-footnote">Read-only assistant · Uses the data your admin account can access</p></div>`;
       document.body.append(fab, panel);
       const messages = panel.querySelector('#pancham-assistant-messages');
       const input = panel.querySelector('.pa-input');
@@ -80,11 +80,12 @@
           input.focus();
         }
       });
-      appendMessage(messages, 'Hi! Ask me about product counts, stock, orders, customers, or an imported series such as PRN. I’ll look up current database records.', 'assistant');
     }
     fab.hidden = false;
     fab.setAttribute('aria-expanded', String(!panel.hidden));
     panel.dataset.connected = 'true';
+    const messages = panel.querySelector('#pancham-assistant-messages');
+    if (!messages.childElementCount) appendMessage(messages, 'Hi! Ask about dashboard metrics, product details, stock, orders, customers, artists, or series names and records. I’ll check the live database.', 'assistant');
   }
 
   function appendMessage(container, text, kind) {
@@ -114,9 +115,20 @@
   function unmount() {
     const panel = document.getElementById('pancham-assistant-panel');
     const fab = document.getElementById('pancham-assistant-button');
-    if (panel) panel.hidden = true;
+    if (panel) {
+      panel.hidden = true;
+      panel.querySelector('#pancham-assistant-messages')?.replaceChildren();
+      const form = panel.querySelector('.pa-form');
+      form?.reset();
+    }
     if (fab) fab.hidden = true;
   }
+
+  window.addEventListener('pagehide', () => {
+    const panel = document.getElementById('pancham-assistant-panel');
+    panel?.querySelector('#pancham-assistant-messages')?.replaceChildren();
+    panel?.querySelector('.pa-form')?.reset();
+  });
 
   window.panchamAdminAssistant = { mount, unmount };
 })();
