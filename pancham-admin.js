@@ -233,7 +233,7 @@
 
   async function loadProducts(render = true) {
     const { data, error } = await supabase.from('products')
-      .select('*,categories(name),catalog_series(code),product_images(*)')
+      .select('*,categories(name),catalog_series(code,name),product_images(*)')
       .order('created_at', { ascending: true });
     if (error) throw error;
     catalog = data || [];
@@ -441,7 +441,7 @@
       <label class="span-all">Description<textarea name="description" class="description">${esc(p.description)}</textarea></label>
       <section class="pancham-editor-section span-all" id="pancham-type-details"><h3>Product type details</h3><div class="form-grid"></div></section>
       <label>Label<input name="record_label" value="${esc(p.record_label)}"></label><label>Year<input name="release_year" type="number" min="1800" max="2200" value="${esc(p.release_year)}"></label>
-      <label>Series ID<input name="series_code" list="admin-series-options" value="${esc(p.catalog_series?.code || '')}" placeholder="Series code"></label>
+      <label>Series Name<select name="series_code" id="admin-series-options"><option value="">Select series</option></select></label>
       <label>Catalogue Number<input name="product_code" value="${esc(duplicate ? '' : p.product_code)}"></label>
       <label>Max Quantity<input name="max_quantity" type="number" min="0" value="${esc(p.max_quantity ?? 0)}"></label>
       <label>MRP (INR)<input name="compare_at_price" type="number" min="0" step="0.01" value="${esc(p.compare_at_price ?? 0)}"></label>
@@ -456,7 +456,7 @@
       <div id="pancham-image-preview" class="pancham-image-preview span-all"></div>
       <label class="switch-line"><input name="free_courier_charge" type="checkbox" ${p.free_courier_charge ? 'checked' : ''}> Free Courier Charge</label>
       <label class="switch-line"><input name="is_featured" type="checkbox" ${p.is_featured ? 'checked' : ''}> Featured product</label>
-      </div><datalist id="admin-artist-options"></datalist><datalist id="admin-series-options"></datalist>
+      </div><datalist id="admin-artist-options"></datalist>
       <section class="pancham-editor-section"><h3>Details</h3><div id="pancham-detail-rows"></div><button type="button" class="section-action" data-detail-add>ADD DETAIL</button></section>
       <section class="pancham-editor-section"><h3>Product Catalogue</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Series ID</th><th>Catalogue ID</th><th>Status</th></tr></thead><tbody id="pancham-catalogue-rows"></tbody></table></div></section>
       <section class="pancham-editor-section"><label>Number of media sections<input name="media_count" id="pancham-media-count" type="number" min="0" max="50" value="${esc(p.media_count ?? 0)}" disabled></label><p class="editor-help">Enter how many records or discs are included in this product.</p><button type="button" class="section-action" data-continue-media disabled>CONTINUE TO MEDIA</button></section>
@@ -507,8 +507,20 @@
     let knownArtistNames = artistsResult.error ? [] : artistsResult.data.map(item => item.name);
     const artistOptions = document.getElementById('admin-artist-options');
     if (!artistsResult.error) artistOptions.innerHTML = knownArtistNames.map(name => `<option value="${esc(name)}"></option>`).join('');
-    const seriesList = await supabase.from('catalog_series').select('code').eq('is_active',true).order('code');
-    if (!seriesList.error) document.getElementById('admin-series-options').innerHTML = seriesList.data.map(row => `<option value="${esc(row.code)}"></option>`).join('');
+    const seriesList = await supabase.from('catalog_series').select('code,name').order('name');
+    const seriesSelect = document.getElementById('admin-series-options');
+    if (seriesSelect) {
+      const availableSeries = seriesList.error ? [] : (seriesList.data || []);
+      const currentSeries = p.catalog_series?.code
+        ? [{ code: p.catalog_series.code, name: p.catalog_series.name || p.catalog_series.code }]
+        : [];
+      const seriesOptions = [...availableSeries];
+      for (const current of currentSeries) {
+        if (!seriesOptions.some(row => row.code === current.code)) seriesOptions.push(current);
+      }
+      seriesSelect.innerHTML = `<option value="">Select series</option>${seriesOptions.map(row => `<option value="${esc(row.code)}">${esc(row.name || row.code)}</option>`).join('')}`;
+      seriesSelect.value = p.catalog_series?.code || '';
+    }
     const detailsPanel = document.querySelector('#pancham-type-details .form-grid');
     const detailValue = key => detailRows.find(row => row.key === key)?.description || '';
     const selectField = (label,name,current,options) => `<label>${label}<select name="${name}">${[...new Set([...(current?[current]:[]),...options])].map(value=>`<option value="${esc(value)}" ${current===value?'selected':''}>${esc(value)}</option>`).join('')}</select></label>`;
