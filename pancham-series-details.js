@@ -2,7 +2,6 @@
   const $ = selector => document.querySelector(selector);
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[char]);
   const tbody = $('#records-body');
-  const notice = $('#page-notice');
   const exportButton = $('#export-records');
   const pageSizeSelect = $('#rows-per-page');
   const range = $('#page-range');
@@ -14,7 +13,6 @@
 
   function showError(message) {
     tbody.innerHTML = `<tr><td class="empty-cell" colspan="6">${escapeHtml(message)}</td></tr>`;
-    notice.classList.add('hidden');
   }
 
   function formatDate(value) {
@@ -28,7 +26,7 @@
     const pageCount = Math.ceil(allRows.length / pageSize);
     page = Math.max(0, Math.min(page, pageCount - 1));
     const visible = allRows.slice(page * pageSize, (page + 1) * pageSize);
-    tbody.innerHTML = visible.length ? visible.map(row => `<tr><td title="${escapeHtml(row.title)}">${escapeHtml(row.title || '—')}</td><td>${escapeHtml(row.catalogueId || '—')}</td><td>${escapeHtml(row.billingId || 'N/A')}</td><td>${escapeHtml(row.status || '—')}</td><td>${escapeHtml(row.saleStatus || '—')}</td><td>${formatDate(row.orderDate)}</td></tr>`).join('') : '<tr><td class="empty-cell" colspan="6">No imported records are available for this series yet.</td></tr>';
+    tbody.innerHTML = visible.length ? visible.map(row => `<tr><td title="${escapeHtml(row.title)}">${escapeHtml(row.title || '—')}</td><td>${escapeHtml(row.catalogueId || '—')}</td><td>${escapeHtml(row.billingId || 'N/A')}</td><td>${escapeHtml(row.status || '—')}</td><td>${escapeHtml(row.saleStatus || '—')}</td><td>${formatDate(row.orderDate)}</td></tr>`).join('') : '<tr><td class="empty-cell" colspan="6">No records are available for this series yet.</td></tr>';
     const start = allRows.length ? page * pageSize + 1 : 0;
     const end = Math.min((page + 1) * pageSize, allRows.length);
     range.textContent = `${start}–${end} of ${allRows.length.toLocaleString('en-IN')}`;
@@ -97,10 +95,6 @@
       };
     });
     renderRows();
-    if (!allRows.length) {
-      notice.textContent = 'No imported records are available for this series yet.';
-      notice.classList.remove('hidden');
-    }
   } catch (error) {
     showError(error.message || 'Could not load this series.');
   }

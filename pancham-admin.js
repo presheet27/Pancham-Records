@@ -546,6 +546,15 @@
     const table = isArtists ? 'artists' : 'catalog_series';
     const columnCount = isArtists ? 3 : 6;
     const esc = escapeHtml;
+    let currentSeriesRows = [];
+    const nextSeriesCode = seriesRows => {
+      const codes = new Set(seriesRows.map(row => String(row.code || '')));
+      const numericCodes = [...codes].filter(code => /^\d+$/.test(code)).map(Number);
+      let next = Math.max(0, ...numericCodes) + 1;
+      let code = String(next).padStart(2, '0');
+      while (codes.has(code)) code = String(++next).padStart(2, '0');
+      return code;
+    };
     contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>${title}</h2><button id="lookup-add" class="section-action" type="button">ADD ${isArtists ? 'ARTIST' : 'SERIES'}</button></div><div class="table-wrap"><table><thead><tr>${(isArtists ? ['ID','Name','Action'] : ['ID','Series Name','Copies Available','Copies Sold','Latest Copy ID','Action']).map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody><tr><td colspan="${columnCount}">Loading ${title.toLowerCase()}…</td></tr></tbody></table></div></section>`;
     const body = contentRoot.querySelector('tbody');
     const load = async () => {
@@ -560,6 +569,7 @@
         if (error) throw error;
         if (!body.isConnected) return;
         const rows = data || [];
+        if (!isArtists) currentSeriesRows = rows;
         const seriesProducts = isArtists ? [] : catalog;
         const importedBySeries = new Map();
         if (!isArtists) {
@@ -587,9 +597,19 @@
           if (deleteError) window.alert(deleteError.message); else load();
         }));
         body.querySelectorAll('[data-series-open]').forEach(button => button.addEventListener('click', () => {
+          if (document.getElementById('pancham-series-details-modal')) return;
           const target = new URL('/series-details.html', window.location.origin);
           target.searchParams.set('series', button.dataset.seriesOpen);
-          window.open(target.href, '_blank', 'noopener,noreferrer');
+          target.searchParams.set('embedded', '1');
+          const modal = document.createElement('div');
+          modal.id = 'pancham-series-details-modal';
+          modal.className = 'product-modal-backdrop';
+          modal.innerHTML = `<section class="product-modal-window series-details-window" role="dialog" aria-modal="true" aria-labelledby="pancham-series-details-title"><header class="product-modal-header"><h2 id="pancham-series-details-title">Series details</h2><button type="button" data-series-details-close aria-label="Close series details">×</button></header><iframe class="series-details-frame" title="Series details" src="${esc(target.href)}"></iframe></section>`;
+          document.body.append(modal);
+          const closeModal = () => modal.remove();
+          modal.querySelector('[data-series-details-close]').addEventListener('click', closeModal);
+          modal.addEventListener('click', event => { if (event.target === modal) closeModal(); });
+          modal.querySelector('[data-series-details-close]').focus();
         }));
       } catch (error) {
         if (!body.isConnected) return;
@@ -609,38 +629,45 @@
         if (error) window.alert(error.message); else load();
       } else {
         if (document.getElementById('pancham-series-editor')) return;
-        document.body.insertAdjacentHTML('beforeend', `<div id="pancham-series-editor" class="product-modal-backdrop"><section class="product-modal-window" role="dialog" aria-modal="true" aria-labelledby="pancham-series-title" style="width:min(520px,96vw);max-height:none"><header class="product-modal-header"><h2 id="pancham-series-title">Add Series</h2><button type="button" data-series-close aria-label="Close">×</button></header><form id="pancham-series-form" class="product-form" style="padding:22px"><label>Series ID<input name="code" maxlength="12" autocomplete="off" placeholder="For example PRO" required></label><label>Series name<input name="name" maxlength="80" autocomplete="off" placeholder="For example Pancham Records" required></label><p id="pancham-series-message" role="status" style="margin:0;color:#b42318"></p><div style="display:flex;justify-content:flex-end;gap:10px"><button type="button" class="section-action" data-series-close>Cancel</button><button type="submit" class="section-action solid">ADD SERIES</button></div></form></section></div>`);
+        document.body.insertAdjacentHTML('beforeend', `<div id="pancham-series-editor" class="product-modal-backdrop"><section class="product-modal-window" role="dialog" aria-modal="true" aria-labelledby="pancham-series-title" style="width:min(520px,96vw);max-height:none"><header class="product-modal-header"><h2 id="pancham-series-title">Add Series</h2><button type="button" data-series-close aria-label="Close">×</button></header><form id="pancham-series-form" class="product-form" style="padding:22px"><label>Series Name<input name="name" maxlength="80" autocomplete="off" placeholder="Series Name" required></label><p id="pancham-series-message" role="status" style="margin:0;color:#b42318"></p><div style="display:flex;justify-content:flex-end;gap:10px"><button type="button" class="section-action" data-series-close>Cancel</button><button type="submit" class="section-action solid" disabled>ADD SERIES</button></div></form></section></div>`);
         const editor = document.getElementById('pancham-series-editor');
         const seriesForm = editor.querySelector('#pancham-series-form');
-        const codeInput = seriesForm.elements.code;
         const nameInput = seriesForm.elements.name;
         const message = seriesForm.querySelector('#pancham-series-message');
+        const submit = seriesForm.querySelector('[type="submit"]');
+        const letterCount = value => [...value].filter(character => /\p{L}/u.test(character)).length;
         const close = () => editor.remove();
         editor.querySelectorAll('[data-series-close]').forEach(button => button.addEventListener('click', close));
         editor.addEventListener('click', event => { if (event.target === editor) close(); });
-        codeInput.addEventListener('input', () => { codeInput.value = codeInput.value.toUpperCase().replace(/\s+/g, ''); });
+        nameInput.addEventListener('input', () => { submit.disabled = letterCount(nameInput.value.trim()) < 3; });
         seriesForm.addEventListener('submit', async event => {
           event.preventDefault();
-          const code = codeInput.value.trim().toUpperCase();
           const name = nameInput.value.trim();
-          if (!/^[A-Z0-9_-]{2,12}$/.test(code)) { message.textContent = 'Use 2–12 letters, numbers, hyphens, or underscores for the Series ID.'; codeInput.focus(); return; }
-          if (name.length < 2) { message.textContent = 'Enter a series name with at least 2 characters.'; nameInput.focus(); return; }
-          const submit = seriesForm.querySelector('[type="submit"]');
+          if (letterCount(name) < 3) { message.textContent = 'Enter at least 3 letters in the series name.'; submit.disabled = true; nameInput.focus(); return; }
           submit.disabled = true;
           message.textContent = 'Saving series…';
           message.style.color = '#52647a';
           try {
-            const { error } = await supabase.from('catalog_series').insert({ code, name, is_active: true });
-            if (error) throw error;
+            let code = nextSeriesCode(currentSeriesRows);
+            let saved = false;
+            for (let attempt = 0; attempt < 3 && !saved; attempt += 1) {
+              const { error } = await supabase.from('catalog_series').insert({ code, name, is_active: true });
+              if (!error) { saved = true; break; }
+              if (error.code !== '23505') throw error;
+              const { data: latestRows, error: refreshError } = await supabase.from('catalog_series').select('code');
+              if (refreshError) throw refreshError;
+              code = nextSeriesCode(latestRows || []);
+            }
+            if (!saved) throw new Error('A series was added at the same time. Please try again.');
             close();
             await load();
           } catch (error) {
             message.textContent = error.message || 'Could not add this series.';
             message.style.color = '#b42318';
-            submit.disabled = false;
+            submit.disabled = letterCount(nameInput.value.trim()) < 3;
           }
         });
-        codeInput.focus();
+        nameInput.focus();
       }
     });
     load();
