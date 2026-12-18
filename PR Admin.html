@@ -12,6 +12,7 @@
   --canvas: #f1f3f7;
   --sidebar: #303038;
   --sidebar-deep: #1d1d23;
+  --admin-sidebar-width: 205px;
   --blue: #2d86e8;
   --blue-dark: #1d70d7;
   --coral: #f04442;
@@ -43,7 +44,7 @@ button { cursor: pointer; }
 .primary-button:hover { filter: brightness(.97); }
 
 .dashboard-view { min-height: 100vh; display: flex; background: var(--canvas); }
-.sidebar { width: 313px; min-height: 100vh; padding: 25px 20px 20px; display: flex; flex-direction: column; background: linear-gradient(180deg, #414149 0%, #1e1e24 100%); color: white; }
+.sidebar { width: 205px; flex: 0 0 205px; min-height: 100vh; padding: 25px 20px 20px; display: flex; flex-direction: column; background: linear-gradient(180deg, #414149 0%, #1e1e24 100%); color: white; }
 .brand-block { min-height: 77px; display: flex; align-items: center; gap: 11px; padding: 0 46px; border-bottom: 1px solid rgba(255,255,255,.11); }
 .brand-name { font-size: 17px; font-weight: 800; white-space: nowrap; }
 .record-mark { width: 27px; height: 34px; position: relative; border-radius: 50% 50% 46% 46%; background: repeating-radial-gradient(circle at 48% 36%, #0b0b0d 0 2px, #222328 2px 3px, #050507 4px 5px); box-shadow: 0 1px 3px #000; }
@@ -181,12 +182,9 @@ tbody tr:last-child td { border-bottom: 0; }
 .sidebar-nav { padding:12px 0; gap:1px; flex:1; align-content:space-evenly; }
 .nav-item { padding-top:clamp(8px,1.5vh,14px); padding-bottom:clamp(8px,1.5vh,14px); font-size:clamp(12px,1.1vw,15px); }
 .brand-block { min-height:64px; }
-.sidebar { width:var(--admin-sidebar-width, 313px); flex:0 0 var(--admin-sidebar-width, 313px); position:sticky; top:0; height:100vh; min-height:100vh; align-self:flex-start; }
+.sidebar { width:var(--admin-sidebar-width, 205px); flex:0 0 var(--admin-sidebar-width, 205px); position:sticky; top:0; height:100vh; min-height:100vh; align-self:flex-start; }
 .brand-block { justify-content:center; padding:0 10px; text-align:center; }
 .brand-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.sidebar-resizer { position:absolute; z-index:8; top:0; right:-4px; width:8px; height:100%; cursor:col-resize; touch-action:none; }
-.sidebar-resizer:after { content:""; position:absolute; top:0; bottom:0; left:3px; width:2px; background:transparent; }
-.sidebar-resizer:hover:after,.sidebar-resizer.dragging:after { background:#2d86e8; }
 .active-pill { background:#39a859; }
 .inactive-pill { display:inline-flex; padding:4px 8px; color:#fff; background:#dc4040; border-radius:14px; font-size:11px; font-weight:800; }
 .product-actions { white-space:nowrap; }
@@ -347,7 +345,6 @@ th { position:relative; }
 @media(max-width:600px) { .pancham-track { grid-template-columns:1fr; } }
 
 @media (max-width: 900px) {
-  .sidebar { width:var(--admin-sidebar-width, 255px); flex-basis:var(--admin-sidebar-width, 255px); }
   .brand-block { padding: 0 20px; }
   .nav-item { padding-left: 20px; }
   .topbar { padding-left: 30px; padding-right: 30px; }
@@ -371,7 +368,7 @@ th { position:relative; }
 
 /* Keep navigation and actions reachable as browser zoom changes the CSS viewport. */
 @media (max-width: 1100px) {
-  .sidebar { width: clamp(210px, 22vw, 255px); padding-left: 14px; padding-right: 14px; }
+  .sidebar { padding-left: 14px; padding-right: 14px; }
   .brand-block { padding: 0 12px; }
   .nav-item { padding-left: 15px; padding-right: 12px; gap: 12px; }
   .topbar { padding-left: clamp(20px, 3vw, 40px); padding-right: clamp(20px, 3vw, 40px); }
@@ -382,7 +379,7 @@ th { position:relative; }
   .section-action { max-width: 100%; }
 }
 @media (max-width: 760px) {
-  .sidebar { width: min(82vw, 300px); }
+  .sidebar { width: 205px; flex-basis: 205px; }
   .main-area { width: 100%; }
   .page-title-row { gap: 10px; }
   .draft-badge { flex: 0 0 auto; }

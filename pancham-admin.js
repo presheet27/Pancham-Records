@@ -722,15 +722,6 @@
 
   showLogin();
   const sidebar = document.querySelector('.sidebar');
-  if (sidebar && !sidebar.querySelector('.sidebar-resizer')) {
-    const resizer = document.createElement('div'); resizer.className = 'sidebar-resizer'; resizer.setAttribute('role', 'separator'); resizer.setAttribute('aria-label', 'Resize sidebar'); resizer.tabIndex = 0; sidebar.append(resizer);
-    const applyWidth = width => { const value = Math.max(205, Math.min(420, width)); sidebar.style.setProperty('--admin-sidebar-width', `${value}px`); localStorage.setItem('pancham-admin-sidebar-width', String(value)); };
-    applyWidth(Number(localStorage.getItem('pancham-admin-sidebar-width')) || 313);
-    resizer.addEventListener('pointerdown', event => { event.preventDefault(); resizer.classList.add('dragging'); resizer.setPointerCapture(event.pointerId); });
-    resizer.addEventListener('pointermove', event => { if (resizer.hasPointerCapture(event.pointerId)) applyWidth(event.clientX); });
-    const finishResize = event => { if (resizer.hasPointerCapture(event.pointerId)) resizer.releasePointerCapture(event.pointerId); resizer.classList.remove('dragging'); };
-    resizer.addEventListener('pointerup', finishResize); resizer.addEventListener('pointercancel', finishResize);
-  }
   if (!supabase) {
     showLogin('Supabase could not be reached. Check your internet connection and reload.');
     return;
