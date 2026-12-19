@@ -550,7 +550,7 @@
       const invalidField = productForm.querySelector(':invalid');
       const baseValid = productForm.checkValidity() && productImageQueue.length > 0;
       mediaCountControl.disabled = editing || !baseValid;
-      const canContinue = baseValid && mediaCount >= 1;
+      const canContinue = mediaCount > 0;
       continueControl.disabled = !canContinue;
       editor.querySelector('[data-editor-step="media"]').disabled = !canContinue;
       const reason = !productForm.checkValidity() ? `Complete the required field: ${invalidField?.labels?.[0]?.textContent.trim() || invalidField?.name || 'product information'}.` : productImageQueue.length === 0 ? 'Add at least one product image before continuing.' : mediaCount < 1 ? 'Enter at least one media section to continue.' : (Boolean(product) && !dirty) ? 'Make a change to enable Save changes.' : '';
