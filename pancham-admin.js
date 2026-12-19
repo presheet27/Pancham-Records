@@ -54,6 +54,8 @@
     update(3, `Checking ${file.name}…`);
     let completedRows = 0;
     let totalRows = 0;
+    let savedRows = 0;
+    let successMessage = 'Data Imported Successfully. Refresh page to view changes.';
     try {
       const sessionResult = await supabase.auth.getSession();
       const accessToken = sessionResult.data?.session?.access_token;
@@ -75,15 +77,69 @@
       if (!totalRows) throw new Error('No data rows were found. Add records below the column headings and try again.');
 
       if (importType === 'series') {
-        const records = rows.map(({ rowNumber, ...row }) => ({ ...row, series_id: seriesId }));
-        const batchSize = 100;
-        for (let offset = 0; offset < records.length; offset += batchSize) {
-          const batch = records.slice(offset, offset + batchSize);
-          const { error } = await supabase.from('series_records').upsert(batch, { onConflict: 'series_id,catalogue_id', ignoreDuplicates: true });
-          if (error) throw new Error(`Database rejected Series records ${offset + 1}–${Math.min(offset + batch.length, totalRows)}: ${error.message}. Check the Series table permissions and column types, then retry the remaining rows.`);
-          completedRows += batch.length;
-          update(10 + Math.round((completedRows / totalRows) * 88), `Importing Series records: ${completedRows.toLocaleString()} of ${totalRows.toLocaleString()}…`);
+        const normalize = value => String(value ?? '').trim().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const existingCatalogueIds = new Set();
+        const existingBillingIds = new Set();
+        const existingTitleDates = new Set();
+        const pageSize = 1000;
+        let offset = 0;
+        update(5, `Checking ${totalRows.toLocaleString()} records against this series…`);
+        while (true) {
+          const { data: existingRows, error: existingError } = await supabase.from('series_records')
+            .select('catalogue_id,billing_id,title,order_date')
+            .eq('series_id', seriesId)
+            .order('id')
+            .range(offset, offset + pageSize - 1);
+          if (existingError) throw new Error(`Could not check records already saved in this series: ${existingError.message}. Check your connection and Series table permissions, then retry. No records from this file have been imported.`);
+          for (const record of existingRows || []) {
+            const catalogueId = normalize(record.catalogue_id);
+            const billingId = normalize(record.billing_id);
+            if (catalogueId) existingCatalogueIds.add(catalogueId);
+            if (billingId) existingBillingIds.add(billingId);
+            if (!catalogueId && !billingId) existingTitleDates.add(`${normalize(record.title)}|${record.order_date || ''}`);
+          }
+          if (!existingRows || existingRows.length < pageSize) break;
+          offset += pageSize;
         }
+
+        const seenCatalogueIds = new Set();
+        const seenBillingIds = new Set();
+        const seenTitleDates = new Set();
+        const records = [];
+        let skippedRows = 0;
+        for (const { rowNumber, ...row } of rows) {
+          const catalogueId = normalize(row.catalogue_id);
+          const billingId = normalize(row.billing_id);
+          const titleDate = `${normalize(row.title)}|${row.order_date || ''}`;
+          const duplicate = (catalogueId && (existingCatalogueIds.has(catalogueId) || seenCatalogueIds.has(catalogueId)))
+            || (billingId && (existingBillingIds.has(billingId) || seenBillingIds.has(billingId)))
+            || (!catalogueId && !billingId && (existingTitleDates.has(titleDate) || seenTitleDates.has(titleDate)));
+          completedRows += 1;
+          if (duplicate) {
+            skippedRows += 1;
+          } else {
+            records.push({ ...row, series_id: seriesId });
+            if (catalogueId) seenCatalogueIds.add(catalogueId);
+            if (billingId) seenBillingIds.add(billingId);
+            if (!catalogueId && !billingId) seenTitleDates.add(titleDate);
+          }
+          if (completedRows % 250 === 0 || completedRows === totalRows) {
+            update(10 + Math.round((completedRows / totalRows) * 20), `Checking records: ${completedRows.toLocaleString()} of ${totalRows.toLocaleString()}…`);
+          }
+        }
+        const batchSize = 100;
+        let insertedRows = 0;
+        for (let batchOffset = 0; batchOffset < records.length; batchOffset += batchSize) {
+          const batch = records.slice(batchOffset, batchOffset + batchSize);
+          const { data: inserted, error } = await supabase.from('series_records').upsert(batch, { onConflict: 'series_id,catalogue_id', ignoreDuplicates: true }).select('id');
+          if (error) throw new Error(`Database rejected Series records ${batchOffset + 1}–${Math.min(batchOffset + batch.length, records.length)}: ${error.message}. Check the Series table permissions and column types, then retry the remaining rows.`);
+          const insertedCount = inserted?.length ?? batch.length;
+          insertedRows += insertedCount;
+          savedRows += insertedCount;
+          skippedRows += batch.length - insertedCount;
+          update(30 + Math.round((insertedRows / Math.max(records.length, 1)) * 68), `Adding new Series records: ${insertedRows.toLocaleString()} of ${records.length.toLocaleString()}…`);
+        }
+        successMessage = `Data Imported Successfully. ${savedRows.toLocaleString()} new records added; ${skippedRows.toLocaleString()} existing or duplicate rows skipped. Refresh page to view changes.`;
       } else {
         const duplicateCodes = new Set();
         for (let offset = 0; offset < rows.length; offset += 400) {
@@ -136,13 +192,14 @@
           const { error } = await supabase.from('products').insert(batch);
           if (error) throw new Error(`Database rejected product rows ${offset + 1}–${Math.min(offset + batch.length, totalRows)}: ${error.message}. Fix the listed rows or database issue, then import only rows that are not already present.`);
           completedRows += batch.length;
+          savedRows += batch.length;
           update(10 + Math.round((completedRows / totalRows) * 88), `Importing products: ${completedRows.toLocaleString()} of ${totalRows.toLocaleString()}…`);
         }
       }
-      update(100, 'Data Imported Successfully. Refresh page to view changes.', 'success');
+      update(100, successMessage, 'success');
     } catch (error) {
       const message = error.message || 'The import failed. Check the workbook and your connection, then try again.';
-      const partial = completedRows ? ` ${completedRows.toLocaleString()} of ${totalRows.toLocaleString()} rows were saved before the failure.` : '';
+      const partial = savedRows ? ` ${savedRows.toLocaleString()} rows were saved before the failure.` : '';
       update(progressValue, `${message}${partial}`, 'error');
     } finally {
       activeImport = null;
