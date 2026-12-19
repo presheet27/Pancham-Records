@@ -504,15 +504,15 @@
       <label>MRP (INR)<input name="compare_at_price" type="number" min="0" step="0.01" value="${esc(p.compare_at_price ?? 0)}"></label>
       <label>Selling Price (INR)<input name="price" type="number" min="0" step="0.01" value="${esc(p.price ?? '')}" required></label>
       <label>Quantity Available<input name="stock_quantity" type="number" min="0" value="${esc(p.stock_quantity ?? 0)}" required></label>
-      <label class="artist-picker-label span-all">Select Artists<div class="artist-picker" data-artist-picker><div class="artist-chip-list" data-artist-chips></div><input type="text" data-artist-search="artists" list="admin-artist-options" placeholder="Select Artists"></div><input type="hidden" name="artists" value="${esc(arr('artists') || p.artist)}"></label>
-      <label class="artist-picker-label span-all">Select lyricists<div class="artist-picker" data-artist-picker><div class="artist-chip-list" data-artist-chips></div><input type="text" data-artist-search="lyricists" list="admin-artist-options" placeholder="Select lyricists"></div><input type="hidden" name="lyricists" value="${esc(arr('lyricists'))}"></label>
-      <label class="artist-picker-label span-all">Select Music Directors<div class="artist-picker" data-artist-picker><div class="artist-chip-list" data-artist-chips></div><input type="text" data-artist-search="music_directors" list="admin-artist-options" placeholder="Select Music Directors"></div><input type="hidden" name="music_directors" value="${esc(arr('music_directors'))}"></label>
+      <label class="artist-picker-label span-all"><div class="artist-picker" data-artist-picker><span class="artist-picker-caption">Select Artists</span><div class="artist-chip-list" data-artist-chips></div><input type="text" data-artist-search="artists" aria-label="Select Artists" autocomplete="off"><div class="artist-suggestions" data-artist-suggestions role="listbox" hidden></div></div><input type="hidden" name="artists" value="${esc(arr('artists') || p.artist)}"></label>
+      <label class="artist-picker-label span-all"><div class="artist-picker" data-artist-picker><span class="artist-picker-caption">Select lyricists</span><div class="artist-chip-list" data-artist-chips></div><input type="text" data-artist-search="lyricists" aria-label="Select lyricists" autocomplete="off"><div class="artist-suggestions" data-artist-suggestions role="listbox" hidden></div></div><input type="hidden" name="lyricists" value="${esc(arr('lyricists'))}"></label>
+      <label class="artist-picker-label span-all"><div class="artist-picker" data-artist-picker><span class="artist-picker-caption">Select Music Directors</span><div class="artist-chip-list" data-artist-chips></div><input type="text" data-artist-search="music_directors" aria-label="Select Music Directors" autocomplete="off"><div class="artist-suggestions" data-artist-suggestions role="listbox" hidden></div></div><input type="hidden" name="music_directors" value="${esc(arr('music_directors'))}"></label>
       <label class="span-all">Country<input name="country" value="${esc(p.country)}" placeholder="Country"></label>
       <div class="product-tag-layout span-all"><label>Language<input name="language" value="${esc(p.language)}" placeholder="Language"></label><div><span class="editor-field-heading">Product Tag</span><div class="tag-radio-options">${['Exclusive','Prebooking','Bestseller','Premium','Rare','Coming Soon','Latest Releases','On Discount','Combo'].map(tag=>`<label><input type="radio" name="product_tag" value="${tag}" ${p.product_tag===tag?'checked':''}><span>${tag}</span></label>`).join('')}</div></div></div>
       <label class="span-all">Product Images<input id="pancham-image-files" type="file" accept="image/*" multiple><small>Choose up to 10 images. The first image is the cover; use the arrows to change upload order.</small></label>
       <div id="pancham-image-preview" class="pancham-image-preview span-all"></div>
       <label class="switch-line"><input name="free_courier_charge" type="checkbox" ${p.free_courier_charge ? 'checked' : ''}> Free Courier Charge</label>
-      </div><datalist id="admin-artist-options"></datalist>
+      </div>
       <section class="pancham-editor-section"><h3>Details</h3><div id="pancham-detail-rows"></div><button type="button" class="section-action" data-detail-add>ADD DETAIL</button></section>
       <section class="pancham-editor-section"><h3>Product Catalogue</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Series ID</th><th>Catalogue ID</th><th>Status</th></tr></thead><tbody id="pancham-catalogue-rows"></tbody></table></div></section>
       <section class="pancham-editor-section"><label>Number of media sections<input name="media_count" id="pancham-media-count" type="number" min="0" max="50" value="${esc(p.media_count ?? 0)}" disabled></label><p class="editor-help">Enter how many records or discs are included in this product.</p></section>
@@ -556,7 +556,6 @@
     productForm.addEventListener('change', event => { if (event.target.matches('[data-artist-search]')) return; dirty = true; validateEditor(); });
     const artistsResult = await supabase.from('artists').select('name').order('name');
     let knownArtistNames = artistsResult.error ? [] : artistsResult.data.map(item => item.name);
-    const artistOptions = document.getElementById('admin-artist-options');
     const seriesList = await supabase.from('catalog_series').select('code,name').order('name');
     const seriesSelect = document.getElementById('admin-series-options');
     if (seriesSelect) {
@@ -634,39 +633,53 @@
       const input = picker.querySelector('[data-artist-search]');
       const hidden = picker.parentElement.querySelector(`input[name="${input.dataset.artistSearch}"]`);
       const chips = picker.querySelector('[data-artist-chips]');
+      const suggestions = picker.querySelector('[data-artist-suggestions]');
       let selectedNames = (hidden.value || '').split(',').map(name => name.trim()).filter(Boolean);
       const paint = () => {
         chips.innerHTML = selectedNames.map((name,index) => `<span class="artist-chip">${esc(name)}<button type="button" data-chip-remove="${index}" aria-label="Remove ${esc(name)}">×</button></span>`).join('');
         hidden.value = selectedNames.join(', ');
+        picker.classList.toggle('has-selection', selectedNames.length > 0);
       };
-      const saveUnknownName = async name => {
-        if ([...name].filter(ch => /\p{L}/u.test(ch)).length < 3) return;
+      const renderSuggestions = query => {
+        const letters = [...query].filter(ch => /\p{L}/u.test(ch)).length;
+        const matches = letters < 3 ? [] : knownArtistNames.filter(name => name.toLowerCase().includes(query.toLowerCase()));
+        suggestions.innerHTML = matches.length
+          ? matches.map(name => `<button type="button" class="artist-suggestion" role="option" data-artist-option="${esc(name)}">${esc(name)}</button>`).join('')
+          : letters >= 3 ? '<div class="artist-suggestions-empty">No matching names</div>' : '';
+        suggestions.hidden = letters < 3;
+        picker.classList.toggle('is-open', !suggestions.hidden);
+        return matches;
+      };
+      const selectName = name => {
         const existing = selectedNames.find(value => value.toLowerCase() === name.toLowerCase());
-        if (existing) { input.value = ''; return; }
         const known = knownArtistNames.find(value => value.toLowerCase() === name.toLowerCase());
-        if (!known) {
-          const { error } = await supabase.from('artists').upsert({ name }, { onConflict: 'name', ignoreDuplicates: true });
-          if (error) { window.alert(error.message); return; }
-          knownArtistNames = [...knownArtistNames, name].sort((a,b) => a.localeCompare(b));
-          artistOptions.innerHTML = '';
-        }
-        selectedNames.push(known || name);
-        paint(); input.value = ''; dirty = true; validateEditor();
+        if (!known || existing) { input.value = ''; renderSuggestions(''); suggestions.hidden = true; return; }
+        selectedNames.push(known);
+        paint(); input.value = ''; renderSuggestions(''); dirty = true; validateEditor();
       };
       paint();
       input.addEventListener('input', () => {
         const query = input.value.trim();
-        const letters = [...query].filter(ch => /\p{L}/u.test(ch)).length;
-        artistOptions.innerHTML = letters < 3 ? '' : knownArtistNames.filter(name => name.toLowerCase().includes(query.toLowerCase())).map(name => `<option value="${esc(name)}"></option>`).join('');
+        picker.classList.toggle('is-active', Boolean(query) || selectedNames.length > 0);
+        renderSuggestions(query);
+      });
+      input.addEventListener('focus', () => { picker.classList.add('is-active'); renderSuggestions(input.value.trim()); });
+      input.addEventListener('blur', () => { setTimeout(() => { suggestions.hidden = true; picker.classList.remove('is-open'); if (!input.value.trim() && !selectedNames.length) picker.classList.remove('is-active'); }, 120); });
+      suggestions.addEventListener('pointerdown', event => {
+        const option = event.target.closest('[data-artist-option]');
+        if (!option) return;
+        event.preventDefault();
+        selectName(option.dataset.artistOption);
       });
       input.addEventListener('keydown', event => {
-        if (event.key === 'Enter') { event.preventDefault(); saveUnknownName(input.value.trim()); }
+        if (event.key === 'Enter') { event.preventDefault(); const matches = renderSuggestions(input.value.trim()); if (matches.length) selectName(matches[0]); }
+        if (event.key === 'Escape') { suggestions.hidden = true; picker.classList.remove('is-open'); }
         if (event.key === 'Backspace' && !input.value && selectedNames.length) { selectedNames.pop(); paint(); dirty = true; validateEditor(); }
       });
-      input.addEventListener('change', () => { if (knownArtistNames.some(name => name.toLowerCase() === input.value.trim().toLowerCase())) saveUnknownName(input.value.trim()); });
+      input.addEventListener('change', () => { const exact = knownArtistNames.find(name => name.toLowerCase() === input.value.trim().toLowerCase()); if (exact) selectName(exact); });
       chips.addEventListener('click', event => {
         const remove = event.target.closest('[data-chip-remove]'); if (!remove) return;
-        selectedNames.splice(Number(remove.dataset.chipRemove),1); paint(); dirty = true; validateEditor();
+        selectedNames.splice(Number(remove.dataset.chipRemove),1); paint(); picker.classList.toggle('is-active', Boolean(input.value.trim()) || selectedNames.length > 0); dirty = true; validateEditor();
       });
     });
     const imagePreview = document.getElementById('pancham-image-preview');
