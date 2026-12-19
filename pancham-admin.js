@@ -732,6 +732,8 @@
       message.textContent = 'Adding Product, Please Wait';
       const values = new FormData(event.currentTarget);
       const productCode = String(values.get('product_code') || '').trim() || null;
+      let createdProductId = null;
+      const uploadedStoragePaths = [];
       if (!editing && productImageQueue.length === 0) { message.textContent = 'Add at least one product image before saving.'; saveButton.disabled = false; return; }
       const categoryName = String(values.get('category') || '').trim();
       let categoryId = p.category_id || null;
@@ -806,6 +808,7 @@
           const result = await supabase.from('products').insert(payload).select('id').single();
           if (result.error) throw result.error;
           productId = result.data.id;
+          createdProductId = productId;
         }
         const savedImages = [];
         for (let index = 0; index < productImageQueue.length; index += 1) {
@@ -816,6 +819,7 @@
             const path = `${productId}/${Date.now()}-${index}-${safeName}`;
             const { error: uploadError } = await supabase.storage.from('product-images').upload(path, item.file, { upsert: true });
             if (uploadError) throw uploadError;
+            uploadedStoragePaths.push(path);
             imageUrl = supabase.storage.from('product-images').getPublicUrl(path).data.publicUrl;
           }
           if (imageUrl) savedImages.push({ product_id: productId, image_url: imageUrl, alt_text: `${payload.title} image ${index + 1}`, display_order: index });
@@ -828,19 +832,37 @@
           if (coverError) throw coverError;
         }
         const names = [...new Set([...payload.artists, ...payload.lyricists, ...payload.music_directors])];
-        for (const name of names) await supabase.from('artists').upsert({ name }, { onConflict: 'name', ignoreDuplicates: true });
+        for (const name of names) {
+          const { error: artistError } = await supabase.from('artists').upsert({ name }, { onConflict: 'name', ignoreDuplicates: true });
+          if (artistError) throw artistError;
+        }
         await loadProducts();
         const savedProduct = catalog.find(item => item.id === productId);
         editor.remove();
         if (!editing && savedProduct) { window.alert('Product added Successfully'); openProductEditor(savedProduct); }
       } catch (error) {
+        let rollbackError = null;
+        if (!editing && createdProductId) {
+          try {
+            const { error: imageRowsError } = await supabase.from('product_images').delete().eq('product_id', createdProductId);
+            const { error: productRowError } = await supabase.from('products').delete().eq('id', createdProductId);
+            if (uploadedStoragePaths.length) {
+              const { error: storageError } = await supabase.storage.from('product-images').remove(uploadedStoragePaths);
+              rollbackError = storageError;
+            }
+            rollbackError = rollbackError || imageRowsError || productRowError;
+          } catch (cleanupFailure) {
+            rollbackError = cleanupFailure;
+          }
+        }
         const duplicateCodeError = error.code === '23505' && /product_code_key/i.test(String(error.message || ''));
         const rowSecurityError = error.code === '42501' || /row-level security/i.test(String(error.message || ''));
-        message.textContent = duplicateCodeError
+        const failureMessage = duplicateCodeError
           ? `Catalogue Number “${productCode}” is already in use. Enter a unique Catalogue Number, or leave it blank.`
           : rowSecurityError
             ? 'The database rejected this save. Confirm you are signed in to the approved admin account, then try again.'
             : error.message || 'Could not save this product.';
+        message.textContent = rollbackError ? `${failureMessage} The incomplete product could not be fully removed; contact support.` : failureMessage;
         message.style.color = '#b42318';
         saveButton.disabled = false;
       }
@@ -1055,6 +1077,14 @@
   }
 
   async function enterDashboard(user) {
+    const { data: verifiedAuth, error: authValidationError } = await supabase.auth.getUser();
+    if (authValidationError || !verifiedAuth?.user || verifiedAuth.user.id !== user?.id) {
+      await supabase.auth.signOut();
+      currentUser = null;
+      showLogin('Your admin session could not be verified. Sign in again.');
+      return;
+    }
+    user = verifiedAuth.user;
     currentUser = user;
     const admin = await isAdmin(user.id);
     if (!admin) {
