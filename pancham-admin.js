@@ -490,13 +490,13 @@
     document.body.insertAdjacentHTML('beforeend', `<div id="pancham-product-editor" class="product-modal-backdrop"><section class="product-modal-window" role="dialog" aria-modal="true" aria-labelledby="pancham-editor-title"><header class="product-modal-header"><h2 id="pancham-editor-title">${editing ? 'Update Product' : duplicate ? 'Duplicate Product' : 'Add Product'}</h2><button type="button" data-editor-close aria-label="Close">×</button></header><nav class="pancham-editor-stepper" aria-label="Product creation steps"><button type="button" class="active" data-editor-step="product"><span>1</span><small>Add Product</small></button><i></i><button type="button" data-editor-step="media" disabled><span>2</span><small>Media</small></button></nav><div class="product-modal-scroll"><form id="pancham-product-form" class="product-form">
       <div class="pancham-editor-banner"><strong>${editing ? 'Update Product' : duplicate ? 'Duplicate Product' : 'Create Product'}</strong><label class="switch-line"><input name="status_active" type="checkbox" ${!p.status || p.status === 'active' ? 'checked' : ''}><span>Active</span></label></div>
       <div class="pancham-editor-stage" data-stage="product"><div class="form-grid">
-      <label>Condition Type<select name="condition_type" required><option value="">Choose</option><option ${selected('condition_type') === 'New' ? 'selected' : ''}>New</option><option ${selected('condition_type') === 'Preowned' ? 'selected' : ''}>Preowned</option></select></label>
-      <label>Product Type<select name="format"><option ${p.format === 'Vinyl Record' || !p.format ? 'selected' : ''}>Vinyl Record</option><option ${p.format === 'Cassette' ? 'selected' : ''}>Cassette</option><option ${p.format === 'Liquid' ? 'selected' : ''}>Liquid</option><option ${p.format === 'CD' ? 'selected' : ''}>CD</option><option ${p.format === 'Other' ? 'selected' : ''}>Other</option></select></label>
-      <label>Category<input name="category" value="${esc(p.categories?.name)}" placeholder="Movie Sound Track"></label>
-      <section class="pancham-editor-section condition-edit-grid span-all"><h3>Condition Details</h3><label>Condition of Cover<input name="condition_of_cover" value="${esc(p.condition_of_cover)}"></label><label>Condition of Record<input name="condition_of_record" value="${esc(p.condition_of_record)}"></label></section>
+      <label>Condition Type<select name="condition_type" required><option value="" ${selected('condition_type') ? '' : 'selected'}>Condition Type</option><option ${selected('condition_type') === 'New' ? 'selected' : ''}>New</option><option ${selected('condition_type') === 'Preowned' ? 'selected' : ''}>Preowned</option></select></label>
+      <label>Product Type<select name="format" required><option value="" ${p.format ? '' : 'selected'}>Product Type</option><option ${p.format === 'Vinyl Record' ? 'selected' : ''}>Vinyl Record</option><option ${p.format === 'Cassette' ? 'selected' : ''}>Cassette</option><option ${p.format === 'Liquid' ? 'selected' : ''}>Liquid</option><option ${p.format === 'CD' ? 'selected' : ''}>CD</option><option ${p.format === 'Other' ? 'selected' : ''}>Other</option></select></label>
+      <label>Category<input name="category" value="${esc(p.categories?.name)}" placeholder="Category"></label>
+      <section class="pancham-editor-section condition-edit-grid span-all" ${p.condition_type === 'Preowned' ? '' : 'hidden'}><h3>Condition Details</h3><label>Condition of Cover<input name="condition_of_cover" value="${esc(p.condition_of_cover)}"></label><label>Condition of Record<input name="condition_of_record" value="${esc(p.condition_of_record)}"></label></section>
       <label class="span-all">Title<input name="title" value="${esc(duplicate ? `${p.title || ''} (Copy)` : p.title)}" required></label>
       <label class="span-all">Description<textarea name="description" class="description">${esc(p.description)}</textarea></label>
-      <section class="pancham-editor-section span-all" id="pancham-type-details"><h3>Product type details</h3><div class="form-grid"></div></section>
+      <section class="pancham-editor-section span-all" id="pancham-type-details" ${p.format === 'Vinyl Record' ? '' : 'hidden'}><h3>Vinyl Record Type</h3><div class="form-grid"></div></section>
       <label>Label<input name="record_label" value="${esc(p.record_label)}"></label><label>Year<input name="release_year" type="number" min="1800" max="2200" value="${esc(p.release_year)}"></label>
       <label>Series Name<select name="series_code" id="admin-series-options"><option value="">Select series</option></select></label>
       <label>Catalogue Number<input name="product_code" value="${esc(duplicate ? '' : p.product_code)}"></label>
@@ -504,10 +504,10 @@
       <label>MRP (INR)<input name="compare_at_price" type="number" min="0" step="0.01" value="${esc(p.compare_at_price ?? 0)}"></label>
       <label>Selling Price (INR)<input name="price" type="number" min="0" step="0.01" value="${esc(p.price ?? '')}" required></label>
       <label>Quantity Available<input name="stock_quantity" type="number" min="0" value="${esc(p.stock_quantity ?? 0)}" required></label>
-      <label>Country<input name="country" value="${esc(p.country)}"></label><label>Language<input name="language" value="${esc(p.language)}"></label>
       <label class="artist-picker-label">Select Artists<div class="artist-picker" data-artist-picker><div class="artist-chip-list" data-artist-chips></div><input type="text" data-artist-search="artists" list="admin-artist-options" placeholder="Type at least 3 letters"></div><input type="hidden" name="artists" value="${esc(arr('artists') || p.artist)}"></label>
       <label class="artist-picker-label">Select lyricists<div class="artist-picker" data-artist-picker><div class="artist-chip-list" data-artist-chips></div><input type="text" data-artist-search="lyricists" list="admin-artist-options" placeholder="Type at least 3 letters"></div><input type="hidden" name="lyricists" value="${esc(arr('lyricists'))}"></label>
       <label class="artist-picker-label">Select Music Directors<div class="artist-picker" data-artist-picker><div class="artist-chip-list" data-artist-chips></div><input type="text" data-artist-search="music_directors" list="admin-artist-options" placeholder="Type at least 3 letters"></div><input type="hidden" name="music_directors" value="${esc(arr('music_directors'))}"></label>
+      <label>Country<input name="country" value="${esc(p.country)}"></label><label>Language<input name="language" value="${esc(p.language)}"></label>
       <div class="span-all"><span class="editor-field-heading">Product Tag</span><div class="tag-radio-options">${['Exclusive','Prebooking','Bestseller','Premium','Rare','Coming Soon','Latest Releases','On Discount','Combo'].map(tag=>`<label><input type="radio" name="product_tag" value="${tag}" ${p.product_tag===tag?'checked':''}><span>${tag}</span></label>`).join('')}</div></div>
       <label class="span-all">Product Images<input id="pancham-image-files" type="file" accept="image/*" multiple><small>Choose up to 10 images. The first image is the cover; use the arrows to change upload order.</small></label>
       <div id="pancham-image-preview" class="pancham-image-preview span-all"></div>
@@ -580,11 +580,13 @@
     }
     const detailsPanel = document.querySelector('#pancham-type-details .form-grid');
     const detailValue = key => detailRows.find(row => row.key === key)?.description || '';
-    const selectField = (label,name,current,options) => `<label>${label}<select name="${name}">${[...new Set([...(current?[current]:[]),...options])].map(value=>`<option value="${esc(value)}" ${current===value?'selected':''}>${esc(value)}</option>`).join('')}</select></label>`;
+    const selectField = (label,name,current,options) => `<label>${label}<select name="${name}"><option value="" ${current ? '' : 'selected'}>${label}</option>${[...new Set([...(current?[current]:[]),...options])].map(value=>`<option value="${esc(value)}" ${current===value?'selected':''}>${esc(value)}</option>`).join('')}</select></label>`;
     const renderTypeFields = () => {
       const format = productForm.elements.format.value;
+      document.getElementById('pancham-type-details').hidden = format !== 'Vinyl Record';
+      detailsPanel.querySelectorAll('select').forEach(select => { select.required = format === 'Vinyl Record'; });
       const choices = {
-        'Vinyl Record': `${selectField('Category','type_vinyl_category',detailValue('Vinyl Record Type'),['LP / 12"','EP / 12"','Single / 7"','Single / 10"','Single / 12"','Other'])}${selectField('RPM','type_vinyl_rpm',detailValue('RPM'),['33 1/3','45','78','Other'])}<label>Color<input name="type_vinyl_color" value="${esc(detailValue('Color') || 'Black')}"></label>`,
+        'Vinyl Record': `${selectField('Category','type_vinyl_category',detailValue('Vinyl Record Type'),['LP / 12"','EP/SP/7"','10"'])}${selectField('RPM','type_vinyl_rpm',detailValue('RPM'),['33 1/3','45','78'])}<label>Color<input name="type_vinyl_color" value="${esc(detailValue('Color') || 'Black')}" placeholder="Color"></label>`,
         'Cassette': `<div class="cassette-type-options span-all"><span>Cassette Type</span>${['Normal','Chrome','Metal'].map(value=>`<label><input type="radio" name="type_cassette" value="${value}" ${detailValue('Cassette Type')===value||(!detailValue('Cassette Type')&&value==='Normal')?'checked':''}><span>${value}</span></label>`).join('')}</div>`,
         'CD': `<label>CD Type<select name="type_cd"><option value="Audio CD" ${detailValue('CD Type') === 'Audio CD' ? 'selected' : ''}>Audio CD</option><option value="VCD" ${detailValue('CD Type') === 'VCD' ? 'selected' : ''}>VCD</option><option value="DVD" ${detailValue('CD Type') === 'DVD' ? 'selected' : ''}>DVD</option></select></label><label>Disc count<input name="type_cd_discs" type="number" min="1" value="${esc(detailValue('Disc Count') || 1)}"></label>`,
         'Liquid': `<label>Volume<input name="type_liquid_volume" value="${esc(detailValue('Volume'))}" placeholder="ml"></label><label>Liquid type<input name="type_liquid_kind" value="${esc(detailValue('Liquid Type'))}"></label>`
@@ -592,6 +594,16 @@
       detailsPanel.innerHTML = choices[format] || '<p>Choose a product type to add its type details.</p>';
     };
     renderTypeFields(); productForm.elements.format.addEventListener('change', () => { renderTypeFields(); renderMediaEditor(); validateEditor(); });
+    productForm.elements.condition_type.addEventListener('change', () => {
+      const conditionDetails = productForm.querySelector('.condition-edit-grid');
+      const isPreowned = productForm.elements.condition_type.value === 'Preowned';
+      conditionDetails.hidden = !isPreowned;
+      if (!isPreowned) {
+        productForm.elements.condition_of_cover.value = '';
+        productForm.elements.condition_of_record.value = '';
+      }
+      validateEditor();
+    });
     const mediaEditor = document.getElementById('pancham-media-editor');
     const renderEditorTables = () => {
       const records = [...mediaEditor.querySelectorAll('[data-media-record]')];
