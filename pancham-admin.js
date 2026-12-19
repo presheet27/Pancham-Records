@@ -663,7 +663,12 @@
         if (known) { selectName(known); return; }
         const addButton = suggestions.querySelector('[data-artist-create]');
         if (addButton) { addButton.disabled = true; addButton.textContent = 'Saving to Artists…'; }
-        const { error } = await supabase.from('artists').upsert({ name }, { onConflict: 'name', ignoreDuplicates: true });
+        let error;
+        try {
+          ({ error } = await supabase.from('artists').upsert({ name }, { onConflict: 'name', ignoreDuplicates: true }));
+        } catch (failure) {
+          error = failure;
+        }
         if (error) {
           if (addButton) { addButton.disabled = false; addButton.textContent = `Could not save “${name}” — retry`; }
           return;
@@ -733,6 +738,8 @@
       const values = new FormData(event.currentTarget);
       const productCode = String(values.get('product_code') || '').trim() || null;
       let createdProductId = null;
+      let productUpdateCompleted = false;
+      let imageRowsChanged = false;
       const uploadedStoragePaths = [];
       if (!editing && productImageQueue.length === 0) { message.textContent = 'Add at least one product image before saving.'; saveButton.disabled = false; return; }
       const categoryName = String(values.get('category') || '').trim();
@@ -803,8 +810,10 @@
         } else payload.catalog_series_id = null;
         let productId = product?.id || payload.id;
         if (editing) {
-          const result = await supabase.from('products').update(payload).eq('id', product.id);
+          const result = await supabase.from('products').update(payload).eq('id', product.id).select('id').maybeSingle();
           if (result.error) throw result.error;
+          if (!result.data) throw new Error('The product was not updated. It may have been deleted or your admin access may have expired. Reload the Products list and try again.');
+          productUpdateCompleted = true;
         } else {
           createdProductId = productId;
           const result = await supabase.from('products').insert(payload).select('id').single();
@@ -825,12 +834,13 @@
           }
           if (imageUrl) savedImages.push({ product_id: productId, image_url: imageUrl, alt_text: `${payload.title} image ${index + 1}`, display_order: index });
         }
-        if (editing) { const { error: clearError } = await supabase.from('product_images').delete().eq('product_id', productId); if (clearError) throw clearError; }
+        if (editing) { const { error: clearError } = await supabase.from('product_images').delete().eq('product_id', productId); if (clearError) throw clearError; imageRowsChanged = true; }
         if (savedImages.length) {
           const { error: imageError } = await supabase.from('product_images').insert(savedImages);
           if (imageError) throw imageError;
-          const { error: coverError } = await supabase.from('products').update({ cover_image_url: savedImages[0].image_url }).eq('id', productId);
+          const { data: cover, error: coverError } = await supabase.from('products').update({ cover_image_url: savedImages[0].image_url }).eq('id', productId).select('id').maybeSingle();
           if (coverError) throw coverError;
+          if (!cover) throw new Error('The product cover image was not saved. Reload the product and try again.');
         }
         const names = [...new Set([...payload.artists, ...payload.lyricists, ...payload.music_directors])];
         for (const name of names) {
@@ -842,18 +852,43 @@
         editor.remove();
         if (!editing && savedProduct) { window.alert('Product added Successfully'); openProductEditor(savedProduct); }
       } catch (error) {
-        let rollbackError = null;
+        const rollbackErrors = [];
         if (!editing && createdProductId) {
           try {
             const { error: imageRowsError } = await supabase.from('product_images').delete().eq('product_id', createdProductId);
             const { error: productRowError } = await supabase.from('products').delete().eq('id', createdProductId);
+            if (imageRowsError) rollbackErrors.push(imageRowsError.message);
+            if (productRowError) rollbackErrors.push(productRowError.message);
             if (uploadedStoragePaths.length) {
               const { error: storageError } = await supabase.storage.from('product-images').remove(uploadedStoragePaths);
-              rollbackError = storageError;
+              if (storageError) rollbackErrors.push(storageError.message);
             }
-            rollbackError = rollbackError || imageRowsError || productRowError;
           } catch (cleanupFailure) {
-            rollbackError = cleanupFailure;
+            rollbackErrors.push(cleanupFailure.message || 'Product cleanup failed.');
+          }
+        } else if (editing) {
+          try {
+            if (imageRowsChanged) {
+              const { error: clearError } = await supabase.from('product_images').delete().eq('product_id', product.id);
+              if (clearError) rollbackErrors.push(clearError.message);
+              const oldImages = (p.product_images || []).map(({ image_url, alt_text, display_order }) => ({ product_id: product.id, image_url, alt_text, display_order }));
+              if (oldImages.length) {
+                const { error: restoreImagesError } = await supabase.from('product_images').insert(oldImages);
+                if (restoreImagesError) rollbackErrors.push(restoreImagesError.message);
+              }
+            }
+            if (productUpdateCompleted) {
+              const previousProduct = Object.fromEntries(Object.keys(payload).filter(key => key !== 'id' && payload[key] !== undefined).map(key => [key, p[key] ?? null]));
+              const { data: restored, error: restoreError } = await supabase.from('products').update(previousProduct).eq('id', product.id).select('id').maybeSingle();
+              if (restoreError) rollbackErrors.push(restoreError.message);
+              else if (!restored) rollbackErrors.push('The previous product details could not be restored.');
+            }
+            if (uploadedStoragePaths.length) {
+              const { error: storageError } = await supabase.storage.from('product-images').remove(uploadedStoragePaths);
+              if (storageError) rollbackErrors.push(storageError.message);
+            }
+          } catch (cleanupFailure) {
+            rollbackErrors.push(cleanupFailure.message || 'Product update cleanup failed.');
           }
         }
         const duplicateCodeError = error.code === '23505' && /product_code_key/i.test(String(error.message || ''));
@@ -863,7 +898,7 @@
           : rowSecurityError
             ? 'The database rejected this save. Confirm you are signed in to the approved admin account, then try again.'
             : error.message || 'Could not save this product.';
-        message.textContent = rollbackError ? `${failureMessage} The incomplete product could not be fully removed; contact support.` : failureMessage;
+        message.textContent = rollbackErrors.length ? `${failureMessage} Cleanup also failed: ${rollbackErrors.join('; ')}` : failureMessage;
         message.style.color = '#b42318';
         saveButton.disabled = false;
       }
@@ -931,8 +966,13 @@
         body.querySelectorAll('.row-danger').forEach(button => button.addEventListener('click', async () => {
           const row = rows.find(item => item.id === button.dataset.id);
           if (!row || !window.confirm(`Delete ${isArtists ? 'artist' : 'series'} “${isArtists ? row.name : row.code}”?`)) return;
-          const { error: deleteError } = await supabase.from(table).delete().eq('id', row.id);
-          if (deleteError) window.alert(deleteError.message); else load();
+          let deleted, deleteError;
+          try {
+            ({ data: deleted, error: deleteError } = await supabase.from(table).delete().eq('id', row.id).select('id').maybeSingle());
+          } catch (failure) { deleteError = failure; }
+          if (deleteError) window.alert(deleteError.message);
+          else if (!deleted) window.alert('Nothing was deleted. The row may already be gone or your admin access may have expired.');
+          else load();
         }));
         body.querySelectorAll('[data-series-open]').forEach(button => button.addEventListener('click', () => {
           if (document.getElementById('pancham-series-details-modal')) return;
@@ -1065,8 +1105,13 @@
       if (error) { body.innerHTML = `<tr><td colspan="5">${error.message}</td></tr>`; return; }
       body.innerHTML = data.length ? data.map(row => `<tr><td>${esc(row.display_name)}</td><td>${'★'.repeat(row.rating)}</td><td>${esc(row.message)}</td><td><span class="${row.status === 'approved' ? 'active-pill' : 'inactive-pill'}">${row.status.toUpperCase()}</span></td><td><button class="section-action" data-status="approved" data-id="${row.id}">APPROVE</button> <button class="row-danger" data-status="rejected" data-id="${row.id}">REJECT</button></td></tr>`).join('') : '<tr><td colspan="5">No customer testimonials have been submitted.</td></tr>';
       body.querySelectorAll('[data-id]').forEach(button => button.addEventListener('click', async () => {
-        const { error: updateError } = await supabase.from('testimonials').update({ status: button.dataset.status }).eq('id', button.dataset.id);
-        if (updateError) window.alert(updateError.message); else load();
+        let updated, updateError;
+        try {
+          ({ data: updated, error: updateError } = await supabase.from('testimonials').update({ status: button.dataset.status }).eq('id', button.dataset.id).select('id').maybeSingle());
+        } catch (failure) { updateError = failure; }
+        if (updateError) window.alert(updateError.message);
+        else if (!updated) window.alert('Nothing was updated. The testimonial may already be gone or your admin access may have expired.');
+        else load();
       }));
     };
     load();
@@ -1086,14 +1131,21 @@
       return;
     }
     user = verifiedAuth.user;
-    currentUser = user;
-    const admin = await isAdmin(user.id);
+    let admin;
+    try { admin = await isAdmin(user.id); }
+    catch (error) {
+      await supabase.auth.signOut();
+      currentUser = null;
+      showLogin(`Could not verify admin access: ${error.message || 'Please check your connection and try again.'}`);
+      return;
+    }
     if (!admin) {
       await supabase.auth.signOut();
       currentUser = null;
       showLogin('This account is not on the admin list yet. Follow README-local-setup.md to grant admin access in Supabase.');
       return;
     }
+    currentUser = user;
     login.classList.add('hidden');
     dashboard.classList.remove('hidden');
     try { await enableAdminAssistant(); }
@@ -1123,7 +1175,12 @@
     showLogin('Signing in…');
     const adminName = document.getElementById('admin-name').value.trim();
     const email = adminName.includes('@') ? adminName : `${adminName.toLowerCase().replace(/\s+/g, '.')}@panchamrecords.com`;
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password: document.getElementById('password').value });
+    let data, error;
+    try { ({ data, error } = await supabase.auth.signInWithPassword({ email, password: document.getElementById('password').value })); }
+    catch (failure) {
+      button.disabled = false;
+      return showLogin(failure.message || 'Could not reach the sign-in service. Check your connection and try again.');
+    }
     button.disabled = false;
     if (error) return showLogin(error.message);
     try { await enterDashboard(data.user); }

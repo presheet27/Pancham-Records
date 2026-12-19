@@ -136,9 +136,9 @@
     async function init(){
       if(!id)throw new Error('No product was selected. Return to Products and choose Open.');
       db=await window.panchamSupabaseReady;if(!db)throw new Error('Could not connect to the catalog.');
-      const {data:sessionData,error:sessionError}=await db.auth.getSession();if(sessionError)throw sessionError;
-      if(!sessionData.session?.user)throw new Error('Sign in to an approved admin account before updating products.');
-      const {data:admin,error:adminError}=await db.from('admin_users').select('user_id').eq('user_id',sessionData.session.user.id).maybeSingle();
+      const {data:authData,error:sessionError}=await db.auth.getUser();if(sessionError)throw sessionError;
+      if(!authData.user)throw new Error('Sign in to an approved admin account before updating products.');
+      const {data:admin,error:adminError}=await db.from('admin_users').select('user_id').eq('user_id',authData.user.id).maybeSingle();
       if(adminError)throw adminError;if(!admin)throw new Error('This account is not approved to update products.');
       const {data:loaded,error:productError}=await db.from('products').select('*,categories(name)').eq('id',id).single();
       if(productError)throw productError;product=loaded;
@@ -167,7 +167,7 @@
         if(categoryName){const {data:found,error}=await db.from('categories').select('id').eq('name',categoryName).maybeSingle();if(error)throw error;if(found)categoryId=found.id;else{const slug=categoryName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');const {data:created,error:createError}=await db.from('categories').insert({name:categoryName,slug}).select('id').single();if(createError)throw createError;categoryId=created.id;}}
         const finalUrls=[];
         for(const [index,item] of imageItems.entries()){
-          if(item.file){const safe=item.file.name.toLowerCase().replace(/[^a-z0-9._-]/g,'-'),path=`products/${Date.now()}-${index}-${safe}`;const {error}=await db.storage.from('product-images').upload(path,item.file,{cacheControl:'3600',upsert:false,contentType:item.file.type||'application/octet-stream'});if(error)throw error;uploadedPaths.push(path);finalUrls.push(db.storage.from('product-images').getPublicUrl(path).data.publicUrl);}
+          if(item.file){const safe=item.file.name.toLowerCase().replace(/[^a-z0-9._-]/g,'-'),path=`${id}/${Date.now()}-${index}-${safe}`;const {error}=await db.storage.from('product-images').upload(path,item.file,{cacheControl:'3600',upsert:false,contentType:item.file.type||'application/octet-stream'});if(error)throw error;uploadedPaths.push(path);finalUrls.push(db.storage.from('product-images').getPublicUrl(path).data.publicUrl);}
           else finalUrls.push(item.url);
         }
         const typeDetails=[...document.querySelectorAll('#type-fields [data-detail-key]')].filter(control=>control.type!=='radio'||control.checked).map(control=>({key:control.dataset.detailKey,description:control.value.trim()})).filter(item=>item.description);
@@ -176,7 +176,7 @@
         const slugBase=title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
         const payload={title,slug:creatingDuplicate?`${slugBase}-${Date.now().toString(36)}`:product.slug||slugBase,product_code:creatingDuplicate?(field('product_code').value.trim()||duplicateCode):field('product_code').value.trim()||null,catalog_series_id:product.catalog_series_id||null,serial_number:creatingDuplicate?null:product.serial_number||null,artist:splitNames(field('artists').value)[0]||null,artists:splitNames(field('artists').value),lyricists:splitNames(field('lyricists').value),music_directors:splitNames(field('music_directors').value),record_label:field('record_label').value.trim()||null,release_year:field('release_year').value?Number(field('release_year').value):null,format:field('format').value,category_id:categoryId,description:field('description').value.trim()||null,price:Number(field('price').value),compare_at_price:field('compare_at_price').value?Number(field('compare_at_price').value):null,currency:product.currency||'INR',sleeve_condition:field('condition_of_cover').value.trim()||null,media_condition:field('condition_of_record').value.trim()||null,stock_quantity:Number(field('stock_quantity').value),sold_quantity:creatingDuplicate?0:Number(field('sold_quantity').value||0),status:document.getElementById('status-toggle').checked?'active':'inactive',cover_image_url:finalUrls[0]||null,is_featured:field('is_featured').checked,condition_type:field('condition_type').value||null,condition_of_cover:field('condition_of_cover').value.trim()||null,condition_of_record:field('condition_of_record').value.trim()||null,max_quantity:Number(field('max_quantity').value||0),free_courier_charge:field('free_courier_charge').checked,country:field('country').value.trim()||null,language:field('language').value.trim()||null,product_tag:field('product_tag').value.trim()||null,product_details:[...preservedDetails,...typeDetails],media_count:mediaCount,media};
         if(creatingDuplicate){const {data:created,error:createError}=await db.from('products').insert(payload).select('id').single();if(createError)throw createError;createdProductId=created.id;id=createdProductId;}
-        else{const {error:updateError}=await db.from('products').update(payload).eq('id',id);if(updateError)throw updateError;productUpdated=true;}
+        else{const {data:updated,error:updateError}=await db.from('products').update(payload).eq('id',id).select('id').maybeSingle();if(updateError)throw updateError;if(!updated)throw new Error('The product was not updated. It may have been deleted or your admin access may have expired.');productUpdated=true;}
         if(!creatingDuplicate){const {error:deleteError}=await db.from('product_images').delete().eq('product_id',id);if(deleteError)throw deleteError;imageRowsChanged=true;}
         if(finalUrls.length){const rows=finalUrls.map((url,index)=>({product_id:id,image_url:url,alt_text:`${title} image ${index+1}`,display_order:index}));const {error:insertError}=await db.from('product_images').insert(rows);if(insertError)throw insertError;}
         imageRowsChanged=false;
@@ -184,11 +184,15 @@
         if(creatingDuplicate){duplicateMode=false;product={...payload,id};save.disabled=true;dirty=false;document.getElementById('product-title-heading').textContent='Update Product';document.getElementById('save').textContent='Save changes';document.title=`Update ${title} | Pancham Records`;say('Product added successfully. This editor now updates the new product.');window.parent!==window&&window.parent.postMessage({type:'pancham-product-saved'},location.origin);window.alert('Product added Successfully');}
         else{dirty=false;save.disabled=true;say('Product changes saved to Supabase and published to the user website.');}
       }catch(error){
-        if(createdProductId){await db.from('product_images').delete().eq('product_id',createdProductId);await db.from('products').delete().eq('id',createdProductId);id=sourceId;}
-        if(imageRowsChanged){await db.from('product_images').delete().eq('product_id',id);if(originalImages.length)await db.from('product_images').insert(originalImages.map(image=>({...image,product_id:id})));}
-        if(productUpdated){const previous={...product};delete previous.id;delete previous.categories;delete previous.created_at;delete previous.updated_at;await db.from('products').update(previous).eq('id',id);}
-        if(uploadedPaths.length)await db.storage.from('product-images').remove(uploadedPaths);
-        say(`Could not save product changes: ${error.message||'Please try again.'}`,true);save.disabled=false;
+        const rollbackErrors=[];
+        try{
+          if(createdProductId){const {error:imageDeleteError}=await db.from('product_images').delete().eq('product_id',createdProductId);if(imageDeleteError)rollbackErrors.push(imageDeleteError.message);const {error:productDeleteError}=await db.from('products').delete().eq('id',createdProductId);if(productDeleteError)rollbackErrors.push(productDeleteError.message);id=sourceId;}
+          if(imageRowsChanged){const {error:imageClearError}=await db.from('product_images').delete().eq('product_id',id);if(imageClearError)rollbackErrors.push(imageClearError.message);if(originalImages.length){const {error:imageRestoreError}=await db.from('product_images').insert(originalImages.map(image=>({...image,product_id:id})));if(imageRestoreError)rollbackErrors.push(imageRestoreError.message);}}
+          if(productUpdated){const previous=Object.fromEntries(Object.keys(payload).map(key=>[key,product[key]??null]));const {data:restored,error:restoreError}=await db.from('products').update(previous).eq('id',id).select('id').maybeSingle();if(restoreError)rollbackErrors.push(restoreError.message);else if(!restored)rollbackErrors.push('The previous product details could not be restored.');}
+          if(uploadedPaths.length){const {error:storageError}=await db.storage.from('product-images').remove(uploadedPaths);if(storageError)rollbackErrors.push(storageError.message);}
+        }catch(rollbackFailure){rollbackErrors.push(rollbackFailure.message||'Rollback request failed.');}
+        const rollbackMessage=rollbackErrors.length?` Rollback also reported: ${rollbackErrors.join('; ')}.`:'';
+        say(`Could not save product changes: ${error.message||'Please try again.'}${rollbackMessage}`,true);save.disabled=false;
       }
     });
     init().catch(error=>{loading.textContent=error.message||'Could not load product.';loading.classList.add('status','error');});
