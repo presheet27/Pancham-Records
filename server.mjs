@@ -14,7 +14,6 @@ const pages = new Map([
   ['/pancham-supabase.js', 'pancham-supabase.js'],
   ['/pancham-catalog.js', 'pancham-catalog.js'],
   ['/pancham-admin.js', 'pancham-admin.js'],
-  ['/pancham-series-details.js', 'pancham-series-details.js'],
 ]);
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 
