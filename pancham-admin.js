@@ -643,9 +643,11 @@
       const renderSuggestions = query => {
         const letters = [...query].filter(ch => /\p{L}/u.test(ch)).length;
         const matches = letters < 3 ? [] : knownArtistNames.filter(name => name.toLowerCase().includes(query.toLowerCase()));
-        suggestions.innerHTML = matches.length
-          ? matches.map(name => `<button type="button" class="artist-suggestion" role="option" data-artist-option="${esc(name)}">${esc(name)}</button>`).join('')
-          : letters >= 3 ? '<div class="artist-suggestions-empty">No matching names</div>' : '';
+        const exactMatch = matches.some(name => name.toLowerCase() === query.toLowerCase());
+        suggestions.innerHTML = [
+          ...matches.map(name => `<button type="button" class="artist-suggestion" role="option" data-artist-option="${esc(name)}">${esc(name)}</button>`),
+          ...(letters >= 3 && !exactMatch ? [`${matches.length ? '' : '<div class="artist-suggestions-empty">No matching names</div>'}<button type="button" class="artist-suggestion artist-suggestion-create" data-artist-create="${esc(query)}">Add “${esc(query)}” to Artists</button>`] : [])
+        ].join('');
         suggestions.hidden = letters < 3;
         picker.classList.toggle('is-open', !suggestions.hidden);
         return matches;
@@ -657,6 +659,21 @@
         selectedNames.push(known);
         paint(); input.value = ''; renderSuggestions(''); dirty = true; validateEditor();
       };
+      const createArtistName = async rawName => {
+        const name = rawName.replace(/\s+/g, ' ').trim();
+        if ([...name].filter(ch => /\p{L}/u.test(ch)).length < 3) return;
+        const known = knownArtistNames.find(value => value.toLowerCase() === name.toLowerCase());
+        if (known) { selectName(known); return; }
+        const addButton = suggestions.querySelector('[data-artist-create]');
+        if (addButton) { addButton.disabled = true; addButton.textContent = 'Saving to Artists…'; }
+        const { error } = await supabase.from('artists').upsert({ name }, { onConflict: 'name', ignoreDuplicates: true });
+        if (error) {
+          if (addButton) { addButton.disabled = false; addButton.textContent = `Could not save “${name}” — retry`; }
+          return;
+        }
+        knownArtistNames = [...knownArtistNames, name].sort((a,b) => a.localeCompare(b));
+        selectName(name);
+      };
       paint();
       input.addEventListener('input', () => {
         const query = input.value.trim();
@@ -667,12 +684,14 @@
       input.addEventListener('blur', () => { setTimeout(() => { suggestions.hidden = true; picker.classList.remove('is-open'); if (!input.value.trim() && !selectedNames.length) picker.classList.remove('is-active'); }, 120); });
       suggestions.addEventListener('pointerdown', event => {
         const option = event.target.closest('[data-artist-option]');
-        if (!option) return;
+        const create = event.target.closest('[data-artist-create]');
+        if (!option && !create) return;
         event.preventDefault();
-        selectName(option.dataset.artistOption);
+        if (create) createArtistName(create.dataset.artistCreate);
+        else selectName(option.dataset.artistOption);
       });
       input.addEventListener('keydown', event => {
-        if (event.key === 'Enter') { event.preventDefault(); const matches = renderSuggestions(input.value.trim()); if (matches.length) selectName(matches[0]); }
+        if (event.key === 'Enter') { event.preventDefault(); const query = input.value.trim(); const matches = renderSuggestions(query); const exact = matches.find(name => name.toLowerCase() === query.toLowerCase()); if (exact) selectName(exact); else if (matches.length) selectName(matches[0]); else createArtistName(query); }
         if (event.key === 'Escape') { suggestions.hidden = true; picker.classList.remove('is-open'); }
         if (event.key === 'Backspace' && !input.value && selectedNames.length) { selectedNames.pop(); paint(); dirty = true; validateEditor(); }
       });
