@@ -270,7 +270,6 @@
       loginCard.append(note);
     }
     note.textContent = message;
-    note.style.color = message.startsWith('Checking for a saved admin session') ? '#52647a' : '#b42318';
   }
 
   function displayProduct(product, index = 0) {
@@ -1207,14 +1206,10 @@
     }
   }, true);
 
-  const signInButton = form.querySelector('button[type="submit"]');
-  signInButton.disabled = true;
-  showLogin('Checking for a saved admin session…');
   supabase.auth.getSession().then(async ({ data, error }) => {
     if (error) { showLogin(`Could not restore your saved session: ${error.message}`); return; }
     if (data.session?.user) await enterDashboard(data.session.user);
-  }).catch(error => showLogin(`Could not restore your saved session: ${error.message || 'Please refresh and try again.'}`))
-    .finally(() => { if (!currentUser) signInButton.disabled = false; });
+  }).catch(error => showLogin(`Could not restore your saved session: ${error.message || 'Please refresh and try again.'}`));
   supabase.channel('pancham-admin-catalog')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
       if (!currentUser) return;
