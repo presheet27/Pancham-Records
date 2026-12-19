@@ -516,11 +516,10 @@
       <section class="pancham-editor-section"><h3>Details</h3><div id="pancham-detail-rows"></div><button type="button" class="section-action" data-detail-add>ADD DETAIL</button></section>
       <section class="pancham-editor-section"><h3>Product Catalogue</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Series ID</th><th>Catalogue ID</th><th>Status</th></tr></thead><tbody id="pancham-catalogue-rows"></tbody></table></div></section>
       <section class="pancham-editor-section"><label>Number of media sections<input name="media_count" id="pancham-media-count" type="number" min="0" max="50" value="${esc(p.media_count ?? 0)}" disabled></label><p class="editor-help">Enter how many records or discs are included in this product.</p></section>
-      </div><div class="pancham-editor-stage" data-stage="media" hidden><section class="pancham-editor-section"><h3>Media</h3><div id="pancham-media-editor"></div></section><section class="pancham-editor-section"><h3>Records</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Action</th></tr></thead><tbody id="pancham-record-rows"></tbody></table></div></section></div>
+      </div><div class="pancham-editor-stage" data-stage="media" hidden><section class="pancham-editor-section"><h3>Media</h3><div id="pancham-media-editor"></div></section></div>
       <p id="pancham-save-message" role="status"></p><div style="display:flex;justify-content:flex-end;gap:10px"><button type="button" class="section-action" data-editor-close>Cancel</button><button type="submit" class="section-action" id="pancham-save-button">${editing ? 'Save changes' : 'CREATE PRODUCT'}</button></div></form></div></section></div>`);
     const editor = document.getElementById('pancham-product-editor');
     editor.querySelectorAll('[data-editor-close]').forEach(button => button.addEventListener('click', () => editor.remove()));
-    editor.addEventListener('click', event => { if (event.target === editor) editor.remove(); });
     const productForm = document.getElementById('pancham-product-form');
     const saveControl = document.getElementById('pancham-save-button');
     const mediaCountControl = productForm.elements.media_count;
@@ -550,7 +549,7 @@
       const reason = !productForm.checkValidity() ? `Complete the required field: ${invalidField?.labels?.[0]?.textContent.trim() || invalidField?.name || 'product information'}.` : productImageQueue.length === 0 ? 'Add at least one product image before continuing.' : mediaCount < 1 ? 'Enter at least one media section to continue.' : (Boolean(product) && !dirty) ? 'Make a change to enable Save changes.' : '';
       saveControl.disabled = Boolean(reason);
       const status = document.getElementById('pancham-save-message');
-      if (status && !status.textContent.startsWith('Saving')) { status.textContent = reason; status.style.color = reason ? '#a35200' : ''; }
+      if (status && !status.textContent.startsWith('Adding Product')) { status.textContent = reason; status.style.color = reason ? '#a35200' : ''; }
     };
     productForm.addEventListener('input', event => { if (event.target.matches('[data-artist-search]')) return; dirty = true; validateEditor(); });
     productForm.addEventListener('change', event => { if (event.target.matches('[data-artist-search]')) return; dirty = true; validateEditor(); });
@@ -600,8 +599,6 @@
     productForm.elements.condition_type.addEventListener('change', syncConditionDetails);
     const mediaEditor = document.getElementById('pancham-media-editor');
     const renderEditorTables = () => {
-      const records = [...mediaEditor.querySelectorAll('[data-media-record]')];
-      document.getElementById('pancham-record-rows').innerHTML = records.length ? records.map((record,index)=>`<tr><td>${index+1}</td><td>${esc(record.querySelector('[data-media-title]').value || `Record ${index+1}`)}</td><td><span>OPEN</span></td></tr>`).join('') : '<tr><td colspan="3">No records added.</td></tr>';
       document.getElementById('pancham-catalogue-rows').innerHTML = `<tr><td>${esc(p.admin_product_number || 'New')}</td><td>${esc(p.catalog_series?.code || '—')}</td><td>${esc(p.product_code || '—')}</td><td>${esc(p.status || 'Draft').toUpperCase()}</td></tr>`;
     };
     let currentMedia = Array.isArray(p.media) ? p.media : [];
@@ -732,12 +729,20 @@
         return;
       }
       saveButton.disabled = true;
-      message.textContent = 'Saving to Supabase…';
+      message.textContent = 'Adding Product, Please Wait';
       const values = new FormData(event.currentTarget);
+      const productCode = String(values.get('product_code') || '').trim() || null;
       if (!editing && productImageQueue.length === 0) { message.textContent = 'Add at least one product image before saving.'; saveButton.disabled = false; return; }
       const categoryName = String(values.get('category') || '').trim();
       let categoryId = p.category_id || null;
       try {
+        if (productCode) {
+          let existingProductQuery = supabase.from('products').select('id').eq('product_code', productCode);
+          if (editing) existingProductQuery = existingProductQuery.neq('id', product.id);
+          const { data: existingProduct, error: productCodeLookupError } = await existingProductQuery.maybeSingle();
+          if (productCodeLookupError) throw productCodeLookupError;
+          if (existingProduct) throw new Error(`Catalogue Number “${productCode}” is already in use. Enter a unique Catalogue Number, or leave it blank.`);
+        }
         if (categoryName) {
           const { data: existing, error: lookupError } = await supabase.from('categories').select('id').eq('name', categoryName).maybeSingle();
           if (lookupError) throw lookupError;
@@ -753,7 +758,7 @@
         const payload = {
           title,
           slug: product ? (p.slug || slug) : `${slug}-${Date.now().toString(36)}`,
-          product_code: String(values.get('product_code') || '').trim() || null,
+          product_code: productCode,
           condition_type: String(values.get('condition_type') || ''),
           condition_of_cover: String(values.get('condition_of_cover') || '').trim() || null,
           condition_of_record: String(values.get('condition_of_record') || '').trim() || null,
@@ -829,7 +834,13 @@
         editor.remove();
         if (!editing && savedProduct) { window.alert('Product added Successfully'); openProductEditor(savedProduct); }
       } catch (error) {
-        message.textContent = error.message || 'Could not save this product.';
+        const duplicateCodeError = error.code === '23505' && /product_code_key/i.test(String(error.message || ''));
+        const rowSecurityError = error.code === '42501' || /row-level security/i.test(String(error.message || ''));
+        message.textContent = duplicateCodeError
+          ? `Catalogue Number “${productCode}” is already in use. Enter a unique Catalogue Number, or leave it blank.`
+          : rowSecurityError
+            ? 'The database rejected this save. Confirm you are signed in to the approved admin account, then try again.'
+            : error.message || 'Could not save this product.';
         message.style.color = '#b42318';
         saveButton.disabled = false;
       }
@@ -860,8 +871,9 @@
       const timeoutId = setTimeout(() => requestController.abort(), 12000);
       try {
         const { data, error } = await supabase.from(table)
-          .select(isArtists ? 'id,name' : 'id,code,name,is_active,next_serial_number')
-          .order(isArtists ? 'name' : 'code')
+          .select(isArtists ? 'id,name,created_at' : 'id,code,name,is_active,next_serial_number')
+          .order(isArtists ? 'created_at' : 'code', { ascending: true })
+          .order('id', { ascending: true })
           .abortSignal(requestController.signal);
         if (error) throw error;
         if (!body.isConnected) return;
