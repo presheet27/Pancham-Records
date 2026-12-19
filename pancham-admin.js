@@ -270,6 +270,7 @@
       loginCard.append(note);
     }
     note.textContent = message;
+    note.style.color = message.startsWith('Checking for a saved admin session') ? '#52647a' : '#b42318';
   }
 
   function displayProduct(product, index = 0) {
@@ -1125,22 +1126,19 @@
   async function enterDashboard(user) {
     const { data: verifiedAuth, error: authValidationError } = await supabase.auth.getUser();
     if (authValidationError || !verifiedAuth?.user || verifiedAuth.user.id !== user?.id) {
-      await supabase.auth.signOut();
       currentUser = null;
-      showLogin('Your admin session could not be verified. Sign in again.');
+      showLogin('Your saved session could not be verified. Check your connection and try again, or sign in again.');
       return;
     }
     user = verifiedAuth.user;
     let admin;
     try { admin = await isAdmin(user.id); }
     catch (error) {
-      await supabase.auth.signOut();
       currentUser = null;
       showLogin(`Could not verify admin access: ${error.message || 'Please check your connection and try again.'}`);
       return;
     }
     if (!admin) {
-      await supabase.auth.signOut();
       currentUser = null;
       showLogin('This account is not on the admin list yet. Follow README-local-setup.md to grant admin access in Supabase.');
       return;
@@ -1156,9 +1154,15 @@
         const requestedSeries = window.panchamRequestedSeries;
         window.panchamRequestedSeries = null;
         await window.renderAdminSeriesDetail(requestedSeries);
-      } else selectSection('products');
+      } else {
+        selectSection('products');
+        if (window.panchamRequestedAddProduct) {
+          window.panchamRequestedAddProduct = false;
+          window.openAddProductModal?.();
+        }
+      }
     }
-    catch (error) { showLogin(`Could not load products: ${error.message}`); }
+    catch (error) { currentUser = null; showLogin(`Could not load products: ${error.message}`); }
   }
 
   showLogin();
@@ -1187,16 +1191,30 @@
     catch (failure) { showLogin(failure.message || 'Could not verify admin access.'); }
   }, true);
 
-  document.getElementById('sign-out').addEventListener('click', async () => {
-    window.panchamAdminAssistant?.unmount();
-    await supabase.auth.signOut();
-    currentUser = null;
-    showLogin();
+  document.getElementById('sign-out').addEventListener('click', async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      window.panchamAdminAssistant?.unmount();
+      currentUser = null;
+      showLogin();
+    } catch (error) {
+      window.alert(`Could not sign out: ${error.message || 'Please try again.'}`);
+    } finally {
+      button.disabled = Boolean(activeImport);
+    }
   }, true);
 
-  supabase.auth.getSession().then(({ data }) => {
-    if (data.session?.user) enterDashboard(data.session.user).catch(error => showLogin(error.message));
-  });
+  const signInButton = form.querySelector('button[type="submit"]');
+  signInButton.disabled = true;
+  showLogin('Checking for a saved admin session…');
+  supabase.auth.getSession().then(async ({ data, error }) => {
+    if (error) { showLogin(`Could not restore your saved session: ${error.message}`); return; }
+    if (data.session?.user) await enterDashboard(data.session.user);
+  }).catch(error => showLogin(`Could not restore your saved session: ${error.message || 'Please refresh and try again.'}`))
+    .finally(() => { if (!currentUser) signInButton.disabled = false; });
   supabase.channel('pancham-admin-catalog')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
       if (!currentUser) return;

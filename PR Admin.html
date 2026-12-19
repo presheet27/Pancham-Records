@@ -707,22 +707,11 @@ function selectSection(key) {
   document.querySelector(".sidebar").classList.remove("open");
 }
 
-document.querySelector("#login-form").addEventListener("submit", event => {
-  event.preventDefault();
-  login.classList.add("hidden");
-  dashboard.classList.remove("hidden");
-  selectSection("products");
-});
-document.querySelector("#sign-out").addEventListener("click", () => { dashboard.classList.add("hidden"); login.classList.remove("hidden"); });
 document.querySelector("#mobile-menu").addEventListener("click", () => document.querySelector(".sidebar").classList.toggle("open"));
 
-renderNav();
-login.classList.add("hidden");
-dashboard.classList.remove("hidden");
-selectSection("products");
 const params=new URLSearchParams(location.search);
 if(params.get("view")==="add-product") {
-  renderAddProduct();
+  window.panchamRequestedAddProduct=true;
   // The query only selects the initial new-tab view. Remove it immediately so refresh always lands on Products.
   history.replaceState(null,"",location.pathname);
 }
