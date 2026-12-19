@@ -758,6 +758,7 @@
         const title = String(values.get('title')).trim();
         const slug = title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
         const payload = {
+          ...(editing ? {} : { id: crypto.randomUUID() }),
           title,
           slug: product ? (p.slug || slug) : `${slug}-${Date.now().toString(36)}`,
           product_code: productCode,
@@ -800,15 +801,15 @@
           if (!series) throw new Error(`Series “${seriesCode}” is not in the Series list yet.`);
           payload.catalog_series_id = series.id;
         } else payload.catalog_series_id = null;
-        let productId = product?.id;
+        let productId = product?.id || payload.id;
         if (editing) {
           const result = await supabase.from('products').update(payload).eq('id', product.id);
           if (result.error) throw result.error;
         } else {
+          createdProductId = productId;
           const result = await supabase.from('products').insert(payload).select('id').single();
           if (result.error) throw result.error;
-          productId = result.data.id;
-          createdProductId = productId;
+          productId = result.data.id || productId;
         }
         const savedImages = [];
         for (let index = 0; index < productImageQueue.length; index += 1) {
