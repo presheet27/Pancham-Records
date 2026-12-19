@@ -6,10 +6,20 @@
   const dashboard = document.getElementById('dashboard-view');
   const form = document.getElementById('login-form');
   const loginCard = document.querySelector('.login-card');
+  const passwordInput = document.getElementById('password');
+  const passwordVisibilityToggle = document.getElementById('password-visibility-toggle');
   let catalog = [];
   let currentUser = null;
   let assistantScriptPromise;
   let activeImport = null;
+
+  passwordVisibilityToggle?.addEventListener('click', () => {
+    const visible = passwordInput.type === 'password';
+    passwordInput.type = visible ? 'text' : 'password';
+    passwordVisibilityToggle.textContent = visible ? 'Hide' : 'Show';
+    passwordVisibilityToggle.setAttribute('aria-label', `${visible ? 'Hide' : 'Show'} password`);
+    passwordVisibilityToggle.setAttribute('aria-pressed', String(visible));
+  });
 
   function setImportLock(locked) {
     document.querySelectorAll('.sidebar .nav-item, #sign-out').forEach(control => { control.disabled = locked; });
@@ -270,6 +280,28 @@
       loginCard.append(note);
     }
     note.textContent = message;
+  }
+
+  function loginErrorMessage(error) {
+    const message = String(error?.message || '').toLowerCase();
+    if (message.includes('invalid login credentials') || message.includes('invalid_credentials')) return 'Admin name or password is incorrect. Check both fields and try again.';
+    if (message.includes('email not confirmed')) return 'This admin account has not been confirmed. Contact the system administrator.';
+    if (message.includes('too many requests') || message.includes('rate limit')) return 'Too many sign-in attempts. Wait a few minutes, then try again.';
+    if (message.includes('invalid email')) return 'Enter a valid admin email address or admin name.';
+    if (message.includes('failed to fetch') || message.includes('network') || message.includes('fetcherror')) return 'Could not reach the sign-in service. Check your internet connection and try again.';
+    return 'Sign in failed. Check your admin name and password, then try again.';
+  }
+
+  function showAdminLoginSuccess() {
+    document.getElementById('admin-login-success')?.remove();
+    const toast = document.createElement('div');
+    toast.id = 'admin-login-success';
+    toast.className = 'success-toast admin-login-success';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    toast.textContent = 'Logged In Successful';
+    document.body.append(toast);
+    window.setTimeout(() => toast.remove(), 3500);
   }
 
   function displayProduct(product, index = 0) {
@@ -1122,7 +1154,7 @@
       .then(({ data, error }) => { if (error) throw error; return Boolean(data); });
   }
 
-  async function enterDashboard(user) {
+  async function enterDashboard(user, { showSuccess = false } = {}) {
     const { data: verifiedAuth, error: authValidationError } = await supabase.auth.getUser();
     if (authValidationError || !verifiedAuth?.user || verifiedAuth.user.id !== user?.id) {
       currentUser = null;
@@ -1160,6 +1192,7 @@
           window.openAddProductModal?.();
         }
       }
+      if (showSuccess) showAdminLoginSuccess();
     }
     catch (error) { currentUser = null; showLogin(`Could not load products: ${error.message}`); }
   }
@@ -1182,11 +1215,11 @@
     try { ({ data, error } = await supabase.auth.signInWithPassword({ email, password: document.getElementById('password').value })); }
     catch (failure) {
       button.disabled = false;
-      return showLogin(failure.message || 'Could not reach the sign-in service. Check your connection and try again.');
+      return showLogin(loginErrorMessage(failure));
     }
     button.disabled = false;
-    if (error) return showLogin(error.message);
-    try { await enterDashboard(data.user); }
+    if (error) return showLogin(loginErrorMessage(error));
+    try { await enterDashboard(data.user, { showSuccess: true }); }
     catch (failure) { showLogin(failure.message || 'Could not verify admin access.'); }
   }, true);
 

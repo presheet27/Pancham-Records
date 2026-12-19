@@ -39,6 +39,10 @@ button { cursor: pointer; }
 .login-form { display: grid; gap: 20px; }
 .login-form input { width: 100%; border: 1px solid #ccd2dc; border-radius: 7px; padding: 16px; font-size: 16px; color: #3d4b66; outline: none; }
 .login-form input:focus { border-color: var(--coral); box-shadow: 0 0 0 3px rgba(240,68,66,.12); }
+.password-field { position: relative; min-width: 0; }
+.password-field input { padding-right: 76px; }
+.password-visibility-toggle { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); border: 0; padding: 6px; background: transparent; color: #52647a; font-size: 14px; font-weight: 700; }
+.password-visibility-toggle:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
 .primary-button, .sign-out-button { border: 0; color: white; font-weight: 800; letter-spacing: .01em; border-radius: 7px; background: linear-gradient(135deg, #f24743, #ef383a); box-shadow: 0 5px 9px rgba(239, 56, 58, .24); }
 .primary-button { height: 51px; margin-top: 20px; }
 .primary-button:hover { filter: brightness(.97); }
@@ -355,6 +359,7 @@ th { position:relative; }
 .clear-artist-filter { border:0; background:none; font-size:23px; color:#777; cursor:pointer; }
 .compact-action:disabled { opacity:.45; cursor:not-allowed; box-shadow:none; }
 .success-toast { position:fixed; z-index:2000; right:24px; top:24px; max-width:min(520px,calc(100vw - 32px)); padding:16px 22px; border-radius:8px; background:#e3f4ec; color:#176b49; box-shadow:0 8px 28px #0002; animation:toast-in .2s ease-out; }
+.admin-login-success { font-weight:700; }
 @keyframes toast-in { from { opacity:0; transform:translateY(-8px) } to { opacity:1; transform:translateY(0) } }
 @media(max-width:800px) { .form-grid { grid-template-columns:1fr; } .product-form .span-all { grid-column:auto; } .condition-detail-row,.pancham-detail-row,.product-tag-layout { grid-template-columns:1fr; } .tag-layout,.detail-row { grid-template-columns:1fr; } .tag-radio-options { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media(max-width:500px) { .tag-radio-options { grid-template-columns:repeat(2,minmax(0,1fr)); } }
@@ -364,6 +369,12 @@ th { position:relative; }
 @media (max-width: 900px) {
   .topbar { padding-left: 30px; padding-right: 30px; }
   .page-content { padding-left: 30px; padding-right: 30px; }
+}
+@media (max-width: 1100px) {
+  .header-actions { min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+  .search-input { min-width: 0; max-width: 100%; }
+  .panel-header { min-width: 0; }
+  .table-wrap { overscroll-behavior-x: contain; }
 }
 @media (max-width: 680px) {
   .sidebar { position: fixed; z-index: 3; top: 12px; left: 12px; height: calc(100vh - 24px); margin: 0; transform: translateX(calc(-100% - 18px)); transition: transform .2s ease; }
@@ -379,6 +390,14 @@ th { position:relative; }
   .table-wrap { margin-top: 30px; }
   .login-card { padding-left: 20px; padding-right: 20px; }
   .login-heading { font-size: 25px; margin-bottom: 38px; }
+}
+@media (max-width: 420px) {
+  .login-view { padding: 12px; }
+  .login-card { padding: 0 16px 24px; }
+  .login-heading { margin-left: -6px; margin-right: -6px; padding: 24px 14px 20px; font-size: clamp(21px, 6vw, 25px); }
+  .topbar { flex-wrap: wrap; row-gap: 10px; }
+  .user-chip { max-width: 100%; overflow-wrap: anywhere; }
+  .header-actions { width: 100%; justify-content: flex-start; gap: 8px; }
 }
 
 /* Keep navigation and actions reachable as browser zoom changes the CSS viewport. */
@@ -409,7 +428,10 @@ th { position:relative; }
             <label class="sr-only" for="admin-name">Admin Name</label>
             <input id="admin-name" type="text" placeholder="Admin Name" autocomplete="username" required />
             <label class="sr-only" for="password">Password</label>
-            <input id="password" type="password" placeholder="Password" autocomplete="current-password" required />
+            <div class="password-field">
+              <input id="password" type="password" placeholder="Password" autocomplete="current-password" required />
+              <button id="password-visibility-toggle" class="password-visibility-toggle" type="button" aria-controls="password" aria-label="Show password" aria-pressed="false">Show</button>
+            </div>
             <button class="primary-button" type="submit">SIGN IN</button>
           </form>
         </div>
