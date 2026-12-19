@@ -2,6 +2,9 @@
   document.getElementById('dashboard-view')?.classList.add('hidden');
   document.getElementById('login-view')?.classList.remove('hidden');
   const supabase = await window.panchamSupabaseReady;
+  const adminDataStyle = document.createElement('style');
+  adminDataStyle.textContent = '.test-record-label{display:inline-block;margin-left:6px;padding:2px 6px;border-radius:999px;background:#fff2cc;color:#805b00;font-size:10px;font-weight:700;letter-spacing:.04em}.order-status-select{max-width:140px;padding:8px;border:1px solid #ccd5e2;border-radius:8px;background:#fff;color:#29466d;font:inherit}.delete-test-order,.delete-test-user{font-size:11px;padding:8px 10px}#orders-action-message{color:#365477}';
+  document.head.append(adminDataStyle);
   const login = document.getElementById('login-view');
   const dashboard = document.getElementById('dashboard-view');
   const form = document.getElementById('login-form');
@@ -344,7 +347,7 @@
 
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[char]);
   const orderRows = () => loadAllRows(() => supabase.from('orders')
-    .select('id,order_number,status,customer_name,customer_phone,total_amount,placed_at,created_at,updated_at')
+    .select('id,order_number,status,customer_name,customer_email,customer_phone,total_amount,placed_at,created_at,updated_at,notes,tracking_number,payment_status')
     .order('created_at', { ascending: false }));
 
   function monthKey(value) {
@@ -467,15 +470,60 @@
   window.renderAdminDashboard = renderAdminDashboard;
 
   window.renderAdminOrders = async () => {
-    contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>Orders</h2></div><div class="table-wrap"><table><thead><tr><th>Order ID</th><th>Customer Name</th><th>Phone No</th><th>Order Value</th><th>Order Date</th><th>Status</th></tr></thead><tbody><tr><td colspan="6">Loading orders…</td></tr></tbody></table><div class="table-footer" id="orders-table-footer"></div></div></section>`;
+    contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>Orders</h2><button id="orders-refresh" class="section-action" type="button">REFRESH</button></div><div class="table-wrap"><table><thead><tr><th>Order ID</th><th>Customer Name</th><th>Phone No</th><th>Order Value</th><th>Order Date</th><th>Payment</th><th>Status</th><th>Order Items</th><th>Action</th></tr></thead><tbody><tr><td colspan="9">Loading orders…</td></tr></tbody></table><div class="table-footer" id="orders-table-footer"></div></div><p id="orders-action-message" role="status" aria-live="polite"></p></section>`;
     const body = contentRoot.querySelector('tbody');
+    const message = contentRoot.querySelector('#orders-action-message');
+    contentRoot.querySelector('#orders-refresh').addEventListener('click', () => window.renderAdminOrders());
     try {
       const orders = await orderRows();
       if (!body.isConnected) return;
-      body.innerHTML = orders.length ? orders.map(order => `<tr><td>${escapeHtml(order.order_number || order.id.slice(0, 8))}</td><td>${escapeHtml(order.customer_name || '—')}</td><td>${escapeHtml(order.customer_phone || '—')}</td><td>₹${Number(order.total_amount || 0).toLocaleString('en-IN')}</td><td>${order.placed_at || order.created_at ? new Date(order.placed_at || order.created_at).toLocaleString('en-IN') : '—'}</td><td>${escapeHtml(order.status || '—')}</td></tr>`).join('') : '<tr><td colspan="6">No orders have been recorded yet.</td></tr>';
+      body.innerHTML = orders.length ? orders.map(order => {
+        const state = String(order.status || 'pending').toLowerCase();
+        const statuses = ['pending','confirmed','processing','shipped','delivered','cancelled','refunded'];
+        const testRecord = String(order.notes || '').startsWith('TEST DATA:');
+        return `<tr><td>${escapeHtml(order.order_number || order.id.slice(0, 8))}${testRecord ? '<small class="test-record-label">TEST</small>' : ''}</td><td>${escapeHtml(order.customer_name || '—')}<small>${escapeHtml(order.customer_email || '')}</small></td><td>${escapeHtml(order.customer_phone || '—')}</td><td>₹${Number(order.total_amount || 0).toLocaleString('en-IN')}</td><td>${order.placed_at || order.created_at ? new Date(order.placed_at || order.created_at).toLocaleString('en-IN') : '—'}</td><td>${escapeHtml(order.payment_status || 'unpaid')}</td><td><select class="order-status-select" data-order-status="${escapeHtml(order.id)}" aria-label="Update order ${escapeHtml(order.order_number || '')} status">${statuses.map(status => `<option value="${status}" ${status === state ? 'selected' : ''}>${status[0].toUpperCase()}${status.slice(1)}</option>`).join('')}</select></td><td><button type="button" class="product-open" data-order-details="${escapeHtml(order.id)}">VIEW</button></td><td>${testRecord ? `<button type="button" class="section-action delete-test-order" data-delete-test-order="${escapeHtml(order.id)}">DELETE TEST</button>` : '—'}</td></tr>`;
+      }).join('') : '<tr><td colspan="9">No orders have been recorded yet.</td></tr>';
       contentRoot.querySelector('#orders-table-footer').textContent = `${orders.length.toLocaleString('en-IN')} orders`;
+      body.querySelectorAll('[data-order-status]').forEach(select => select.addEventListener('change', async () => {
+        const order = orders.find(row => row.id === select.dataset.orderStatus);
+        const previous = order?.status || 'pending';
+        select.disabled = true;
+        message.textContent = 'Updating order status…';
+        const { error } = await supabase.from('orders').update({ status: select.value, updated_at: new Date().toISOString() }).eq('id', select.dataset.orderStatus);
+        select.disabled = false;
+        if (error) {
+          select.value = previous;
+          message.textContent = `Order status could not be updated: ${error.message}`;
+          return;
+        }
+        order.status = select.value;
+        message.textContent = `Order ${order.order_number || order.id.slice(0, 8)} updated to ${select.options[select.selectedIndex].text}.`;
+      }));
+      body.querySelectorAll('[data-order-details]').forEach(button => button.addEventListener('click', async () => {
+        const order = orders.find(row => row.id === button.dataset.orderDetails);
+        const existing = [...body.querySelectorAll('[data-order-detail-row]')].find(row => row.dataset.orderDetailRow === button.dataset.orderDetails);
+        if (existing) { existing.remove(); button.textContent = 'VIEW'; return; }
+        const detailRow = document.createElement('tr');
+        detailRow.dataset.orderDetailRow = button.dataset.orderDetails;
+        detailRow.innerHTML = '<td colspan="9">Loading order items…</td>';
+        button.closest('tr').after(detailRow);
+        const { data: items, error } = await supabase.from('order_items').select('product_title,product_code,quantity,unit_price,line_total').eq('order_id', button.dataset.orderDetails).order('created_at');
+        if (!detailRow.isConnected) return;
+        if (error) { detailRow.innerHTML = `<td colspan="9">Order items could not be loaded: ${escapeHtml(error.message)}</td>`; return; }
+        const itemSummary = items?.length ? items.map(item => `${escapeHtml(item.product_title)} × ${Number(item.quantity)} — ₹${Number(item.line_total).toLocaleString('en-IN')}`).join('<br>') : 'No item rows are attached to this order.';
+        detailRow.innerHTML = `<td colspan="9"><strong>Items</strong><br>${itemSummary}${order?.tracking_number ? `<br><strong>Tracking:</strong> ${escapeHtml(order.tracking_number)}` : ''}${order?.notes ? `<br><strong>Notes:</strong> ${escapeHtml(order.notes)}` : ''}</td>`;
+        button.textContent = 'HIDE';
+      }));
+      body.querySelectorAll('[data-delete-test-order]').forEach(button => button.addEventListener('click', async () => {
+        if (!window.confirm('Delete this TEST order and its item rows?')) return;
+        button.disabled = true;
+        const { error } = await supabase.from('orders').delete().eq('id', button.dataset.deleteTestOrder).like('notes', 'TEST DATA:%');
+        if (error) { button.disabled = false; message.textContent = `Test order could not be deleted: ${error.message}`; return; }
+        message.textContent = 'Test order deleted.';
+        window.renderAdminOrders();
+      }));
     } catch (error) {
-      if (body.isConnected) body.innerHTML = `<tr><td colspan="6">Orders could not be loaded: ${escapeHtml(error.message)}</td></tr>`;
+      if (body.isConnected) body.innerHTML = `<tr><td colspan="9">Orders could not be loaded: ${escapeHtml(error.message)}</td></tr>`;
     }
   };
 
@@ -488,7 +536,7 @@
       const code = String(p.id).replace(/[&<>"']/g, '');
       const title = String(p.name).replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[char]);
       return `<tr><td>${code}</td><td><span class="${p.status === 'ACTIVE' ? 'active-pill' : 'inactive-pill'}">${p.status}</span></td><td>${title}</td><td>${p.type}</td><td>${p.category}</td><td>${p.price.replace('₹','')}</td><td>${p.mrp.replace('₹','')}</td><td>${p.available}</td><td>${p.sold}</td><td class="product-actions"><button class="product-open" type="button" data-product-edit="${product.id}">OPEN</button><button class="product-duplicate" type="button" data-product-copy="${product.id}">DUPLICATE</button></td></tr>`;
-    }).join('') : '<tr><td colspan="10">No products in Supabase yet. Use ADD PRODUCT to create the first listing.</td></tr>';
+    }).join('') : '<tr><td colspan="10">Use ADD PRODUCT to create the first listing.</td></tr>';
     contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>Products</h2><div class="header-actions"><input id="product-search" class="search-input" type="search" placeholder="Search by Title..." value="${query.replace(/[&<>"']/g, '')}" /><div class="import-tool"><button id="product-import-trigger" class="section-action" type="button">IMPORT</button><input id="product-import-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden><progress id="product-import-progress" max="100" value="0" hidden></progress><small id="product-import-status" role="status" aria-live="polite"></small></div><button id="products-export-button" class="section-action" type="button">EXPORT EXCEL</button><button id="add-product" class="section-action" type="button">ADD PRODUCT</button></div></div><div class="table-wrap"><table><thead><tr>${['Product ID','Status','Name','Product Type','Category','Selling Price','MRP','Available','Sold','Action'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
     document.getElementById('product-search').addEventListener('input', event => renderProducts(event.target.value));
     document.getElementById('add-product').addEventListener('click', () => openProductEditor());
@@ -1100,15 +1148,27 @@
   };
 
   window.renderAdminUsers = async () => {
-    contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>Users</h2><button id="export-users" class="section-action" type="button">EXPORT</button></div><div class="table-wrap"><table><thead><tr><th>User ID</th><th>Name</th><th>Phone No</th><th>Registration Date / Time</th></tr></thead><tbody><tr><td colspan="4">Loading users…</td></tr></tbody></table></div></section>`;
+    contentRoot.innerHTML = `<section class="panel"><div class="panel-header"><h2>Users</h2><div class="header-actions"><button id="refresh-users" class="section-action" type="button">REFRESH</button><button id="export-users" class="section-action" type="button">EXPORT</button></div></div><div class="table-wrap"><table><thead><tr><th>User ID</th><th>Name</th><th>Email</th><th>Phone No</th><th>Account</th><th>Registration Date / Time</th><th>Action</th></tr></thead><tbody><tr><td colspan="7">Loading users…</td></tr></tbody></table><div class="table-footer" id="users-table-footer"></div></div></section>`;
     const body = contentRoot.querySelector('tbody');
-    const { data, error } = await supabase.from('customers').select('id,full_name,phone,created_at').order('created_at', { ascending: false });
-    if (error) { body.innerHTML = `<tr><td colspan="4">${error.message}</td></tr>`; return; }
-    body.innerHTML = data.length ? data.map(row => `<tr><td>${esc(row.id.slice(0,8))}</td><td>${esc(row.full_name)}</td><td>${esc(row.phone || '—')}</td><td>${new Date(row.created_at).toLocaleString('en-IN')}</td></tr>`).join('') : '<tr><td colspan="4">No customer accounts have been registered yet.</td></tr>';
+    document.getElementById('refresh-users').addEventListener('click', () => window.renderAdminUsers());
+    const { data, error } = await supabase.from('customers').select('id,full_name,email,phone,status,auth_user_id,created_at').order('created_at', { ascending: false });
+    if (error) { body.innerHTML = `<tr><td colspan="7">${esc(error.message)}</td></tr>`; return; }
+    body.innerHTML = data.length ? data.map(row => {
+      const testRecord = String(row.email || '').startsWith('test.pancham+');
+      return `<tr><td>${esc(row.id.slice(0,8))}${testRecord ? '<small class="test-record-label">TEST</small>' : ''}</td><td>${esc(row.full_name)}</td><td>${esc(row.email || '—')}</td><td>${esc(row.phone || '—')}</td><td>${row.auth_user_id ? 'Registered' : 'Guest profile'} · ${esc(row.status)}</td><td>${new Date(row.created_at).toLocaleString('en-IN')}</td><td>${testRecord ? `<button type="button" class="section-action delete-test-user" data-delete-test-user="${esc(row.id)}">DELETE TEST</button>` : '—'}</td></tr>`;
+    }).join('') : '<tr><td colspan="7">No customer accounts have been registered yet.</td></tr>';
+    document.getElementById('users-table-footer').textContent = `${data.length.toLocaleString('en-IN')} users`;
     document.getElementById('export-users').addEventListener('click', () => {
-      const csv = [['User ID','Name','Phone','Registered'], ...data.map(r => [r.id,r.full_name,r.phone || '',r.created_at])].map(row => row.map(v => `"${String(v).replaceAll('"','""')}"`).join(',')).join('\r\n');
+      const csv = [['User ID','Name','Email','Phone','Account','Registered'], ...data.map(r => [r.id,r.full_name,r.email || '',r.phone || '',r.auth_user_id ? 'Registered' : 'Guest profile',r.created_at])].map(row => row.map(v => `"${String(v).replaceAll('"','""')}"`).join(',')).join('\r\n');
       const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); link.download = 'pancham-users.csv'; link.click(); URL.revokeObjectURL(link.href);
     });
+    body.querySelectorAll('[data-delete-test-user]').forEach(button => button.addEventListener('click', async () => {
+      if (!window.confirm('Delete this TEST customer profile?')) return;
+      button.disabled = true;
+      const { error } = await supabase.from('customers').delete().eq('id', button.dataset.deleteTestUser).like('email', 'test.pancham+%');
+      if (error) { button.disabled = false; window.alert(`Test profile could not be deleted: ${error.message}`); return; }
+      window.renderAdminUsers();
+    }));
   };
 
   window.renderAdminSeriesDetail = async code => {

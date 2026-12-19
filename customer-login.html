@@ -7,7 +7,54 @@
   <div id="pancham-site-footer"></div>
   <script src="/pancham-user-header.js"></script><script src="/pancham-user-footer.js"></script><script src="/pancham-supabase.js"></script>
   <script>
-  (async()=>{const client=await window.panchamSupabaseReady,form=document.getElementById('customer-login-form'),status=document.getElementById('customer-login-status'),toggle=document.getElementById('toggle-account-mode'),nameField=document.getElementById('full-name-field');let creating=false;const next=new URLSearchParams(location.search).get('next')||'PR User.html#top';function continueToStore(){location.href=/^(?!https?:|\/\/)([\w./?#=&%-]+)$/.test(next)?next:'PR User.html#top';}if(!client){status.textContent='Account services are unavailable. Please try again later.';return;}const {data:sessionData}=await client.auth.getSession();if(sessionData.session)continueToStore();toggle.addEventListener('click',()=>{creating=!creating;nameField.hidden=!creating;nameField.querySelector('input').required=creating;document.getElementById('login-heading').textContent=creating?'Create your account':'Welcome back';document.getElementById('customer-submit').textContent=creating?'Create account':'Sign in';toggle.textContent=creating?'I already have an account':'Create an account';});form.addEventListener('submit',async event=>{event.preventDefault();const values=new FormData(form),email=String(values.get('email')).trim(),password=String(values.get('password')),name=String(values.get('full_name')||'').trim(),button=document.getElementById('customer-submit');button.disabled=true;status.textContent=creating?'Creating your account…':'Signing in…';let result;if(creating){result=await client.auth.signUp({email,password,options:{data:{full_name:name}}});}else{result=await client.auth.signInWithPassword({email,password});}button.disabled=false;if(result.error){status.textContent=result.error.message;return;}if(creating&&!result.data.session){status.textContent='Check your email to confirm your account, then sign in here.';return;}const user=result.data.user;if(user){await client.from('customers').upsert({auth_user_id:user.id,full_name:name||user.user_metadata?.full_name||email.split('@')[0],email:user.email,status:'active'},{onConflict:'auth_user_id'});}continueToStore();});})();
+  (async()=>{
+    const client=await window.panchamSupabaseReady;
+    const form=document.getElementById('customer-login-form');
+    const status=document.getElementById('customer-login-status');
+    const toggle=document.getElementById('toggle-account-mode');
+    const nameField=document.getElementById('full-name-field');
+    const nameInput=nameField.querySelector('input');
+    const button=document.getElementById('customer-submit');
+    let creating=false;
+    const next=new URLSearchParams(location.search).get('next')||'PR User.html#top';
+    const continueToStore=()=>{location.href=/^(?!https?:|\/\/)([\w./?#=&%-]+)$/.test(next)?next:'PR User.html#top';};
+    if(!client){status.textContent='Account services are unavailable. Please try again later.';return;}
+    const {data:sessionData}=await client.auth.getSession();
+    if(sessionData.session){continueToStore();return;}
+    toggle.addEventListener('click',()=>{
+      creating=!creating;
+      nameField.hidden=!creating;
+      nameInput.required=creating;
+      document.getElementById('login-heading').textContent=creating?'Create your account':'Welcome back';
+      button.textContent=creating?'Create account':'Sign in';
+      toggle.textContent=creating?'I already have an account':'Create an account';
+      status.textContent='';
+    });
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      const values=new FormData(form);
+      const email=String(values.get('email')).trim();
+      const password=String(values.get('password'));
+      const name=String(values.get('full_name')||'').trim();
+      button.disabled=true;
+      status.textContent=creating?'Creating your account…':'Signing in…';
+      try{
+        const result=creating
+          ? await client.auth.signUp({email,password,options:{data:{full_name:name}}})
+          : await client.auth.signInWithPassword({email,password});
+        if(result.error){status.textContent=result.error.message;return;}
+        if(creating&&!result.data.session){status.textContent='Your account was created. Check your email to confirm it, then sign in here.';return;}
+        const user=result.data.user;
+        if(user){
+          const {error}=await client.from('customers').upsert({auth_user_id:user.id,full_name:name||user.user_metadata?.full_name||email.split('@')[0],email:user.email,status:'active'},{onConflict:'auth_user_id'});
+          if(error){status.textContent=`Your account is signed in, but its customer profile could not be saved: ${error.message}. Please retry or contact support.`;return;}
+        }
+        status.textContent=creating?'Account created successfully. Opening the store…':'Signed in successfully. Opening the store…';
+        continueToStore();
+      }catch(error){status.textContent=`Account request failed: ${error.message||'Please try again.'}`;}
+      finally{button.disabled=false;}
+    });
+  })();
   </script>
 </body>
 </html>
