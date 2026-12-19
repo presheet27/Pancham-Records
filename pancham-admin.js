@@ -512,31 +512,26 @@
       <label class="span-all">Product Images<input id="pancham-image-files" type="file" accept="image/*" multiple><small>Choose up to 10 images. The first image is the cover; use the arrows to change upload order.</small></label>
       <div id="pancham-image-preview" class="pancham-image-preview span-all"></div>
       <label class="switch-line"><input name="free_courier_charge" type="checkbox" ${p.free_courier_charge ? 'checked' : ''}> Free Courier Charge</label>
-      <label class="switch-line"><input name="is_featured" type="checkbox" ${p.is_featured ? 'checked' : ''}> Featured product</label>
       </div><datalist id="admin-artist-options"></datalist>
       <section class="pancham-editor-section"><h3>Details</h3><div id="pancham-detail-rows"></div><button type="button" class="section-action" data-detail-add>ADD DETAIL</button></section>
       <section class="pancham-editor-section"><h3>Product Catalogue</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Series ID</th><th>Catalogue ID</th><th>Status</th></tr></thead><tbody id="pancham-catalogue-rows"></tbody></table></div></section>
-      <section class="pancham-editor-section"><label>Number of media sections<input name="media_count" id="pancham-media-count" type="number" min="0" max="50" value="${esc(p.media_count ?? 0)}" disabled></label><p class="editor-help">Enter how many records or discs are included in this product.</p><button type="button" class="section-action" data-continue-media disabled>CONTINUE TO MEDIA</button></section>
+      <section class="pancham-editor-section"><label>Number of media sections<input name="media_count" id="pancham-media-count" type="number" min="0" max="50" value="${esc(p.media_count ?? 0)}" disabled></label><p class="editor-help">Enter how many records or discs are included in this product.</p></section>
       </div><div class="pancham-editor-stage" data-stage="media" hidden><section class="pancham-editor-section"><h3>Media</h3><div id="pancham-media-editor"></div></section><section class="pancham-editor-section"><h3>Records</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Action</th></tr></thead><tbody id="pancham-record-rows"></tbody></table></div></section></div>
-      <p id="pancham-save-message" role="status"></p><div style="display:flex;justify-content:flex-end;gap:10px"><button type="button" class="section-action" data-editor-close>Cancel</button><button type="submit" class="section-action" id="pancham-save-button" ${product ? 'disabled' : ''} hidden>${editing ? 'Save changes' : 'CREATE PRODUCT'}</button></div></form></div></section></div>`);
+      <p id="pancham-save-message" role="status"></p><div style="display:flex;justify-content:flex-end;gap:10px"><button type="button" class="section-action" data-editor-close>Cancel</button><button type="submit" class="section-action" id="pancham-save-button">${editing ? 'Save changes' : 'CREATE PRODUCT'}</button></div></form></div></section></div>`);
     const editor = document.getElementById('pancham-product-editor');
     editor.querySelectorAll('[data-editor-close]').forEach(button => button.addEventListener('click', () => editor.remove()));
     editor.addEventListener('click', event => { if (event.target === editor) editor.remove(); });
     const productForm = document.getElementById('pancham-product-form');
     const saveControl = document.getElementById('pancham-save-button');
-    const continueControl = productForm.querySelector('[data-continue-media]');
     const mediaCountControl = productForm.elements.media_count;
     const editorStages = [...productForm.querySelectorAll('[data-stage]')];
     const stepControls = [...editor.querySelectorAll('[data-editor-step]')];
     const setStage = stage => {
       editorStages.forEach(item => { item.hidden = item.dataset.stage !== stage; });
       stepControls.forEach(item => item.classList.toggle('active', item.dataset.editorStep === stage));
-      saveControl.hidden = stage !== 'media';
-      continueControl.hidden = stage !== 'product';
     };
     editor.querySelector('[data-editor-step="product"]').addEventListener('click', () => setStage('product'));
     editor.querySelector('[data-editor-step="media"]').addEventListener('click', () => { if (!editor.querySelector('[data-editor-step="media"]').disabled) setStage('media'); });
-    continueControl.addEventListener('click', () => { if (!continueControl.disabled) setStage('media'); });
     const detailRowsRoot = document.getElementById('pancham-detail-rows');
     const typedDetailKeys = ['Vinyl Record Type','RPM','Color','Cassette Type','CD Type','Disc Count','Volume','Liquid Type'];
     const customDetails = detailRows.filter(detail => !typedDetailKeys.includes(detail.key));
@@ -551,7 +546,6 @@
       const baseValid = productForm.checkValidity() && productImageQueue.length > 0;
       mediaCountControl.disabled = editing || !baseValid;
       const canContinue = mediaCount > 0;
-      continueControl.disabled = !canContinue;
       editor.querySelector('[data-editor-step="media"]').disabled = !canContinue;
       const reason = !productForm.checkValidity() ? `Complete the required field: ${invalidField?.labels?.[0]?.textContent.trim() || invalidField?.name || 'product information'}.` : productImageQueue.length === 0 ? 'Add at least one product image before continuing.' : mediaCount < 1 ? 'Enter at least one media section to continue.' : (Boolean(product) && !dirty) ? 'Make a change to enable Save changes.' : '';
       saveControl.disabled = Boolean(reason);
@@ -563,7 +557,6 @@
     const artistsResult = await supabase.from('artists').select('name').order('name');
     let knownArtistNames = artistsResult.error ? [] : artistsResult.data.map(item => item.name);
     const artistOptions = document.getElementById('admin-artist-options');
-    if (!artistsResult.error) artistOptions.innerHTML = knownArtistNames.map(name => `<option value="${esc(name)}"></option>`).join('');
     const seriesList = await supabase.from('catalog_series').select('code,name').order('name');
     const seriesSelect = document.getElementById('admin-series-options');
     if (seriesSelect) {
@@ -655,7 +648,7 @@
           const { error } = await supabase.from('artists').upsert({ name }, { onConflict: 'name', ignoreDuplicates: true });
           if (error) { window.alert(error.message); return; }
           knownArtistNames = [...knownArtistNames, name].sort((a,b) => a.localeCompare(b));
-          artistOptions.innerHTML = knownArtistNames.map(value => `<option value="${esc(value)}"></option>`).join('');
+          artistOptions.innerHTML = '';
         }
         selectedNames.push(known || name);
         paint(); input.value = ''; dirty = true; validateEditor();
@@ -702,6 +695,10 @@
       event.preventDefault();
       const saveButton = event.currentTarget.querySelector('[type="submit"]');
       const message = document.getElementById('pancham-save-message');
+      if (!productForm.querySelector('[data-stage="product"]').hidden) {
+        if (Number(mediaCountControl.value || 0) > 0 && !saveButton.disabled) setStage('media');
+        return;
+      }
       saveButton.disabled = true;
       message.textContent = 'Saving to Supabase…';
       const values = new FormData(event.currentTarget);
@@ -749,7 +746,7 @@
           product_details: [...detailRowsRoot.querySelectorAll('[data-detail-row]')].map(row => ({key:row.querySelector('[data-detail-key]').value.trim(),description:row.querySelector('[data-detail-value]').value.trim()})).filter(detail => detail.key || detail.description),
           media_count: Number(mediaCountControl.value || 0),
           media: [...mediaEditor.querySelectorAll('[data-media-record]')].map(record=>({title:record.querySelector('[data-media-title]').value.trim(),songs:[...record.querySelectorAll('[data-media-track]')].map(track=>({title:track.querySelector('[data-track-title]').value.trim(),singers:track.querySelector('[data-track-singers]').value.trim(),lyricists:track.querySelector('[data-track-lyricists]').value.trim(),music_directors:track.querySelector('[data-track-directors]').value.trim(),side:track.querySelector('[data-track-side]').value})).filter(song=>song.title||song.singers||song.lyricists||song.music_directors)})),
-          is_featured: values.get('is_featured') === 'on',
+          is_featured: editing ? Boolean(p.is_featured) : false,
           status: values.has('status_active') ? 'active' : 'inactive',
           currency: 'INR',
           admin_product_number: editing ? p.admin_product_number : undefined
@@ -861,8 +858,8 @@
             if (!batch || batch.length < 1000) break;
           }
         }
-        body.innerHTML = rows.length ? rows.map(row => isArtists
-        ? `<tr><td>${esc(row.id.slice(0,8))}</td><td>${esc(row.name)}</td><td><button class="row-danger" type="button" data-id="${row.id}">DELETE</button></td></tr>`
+        body.innerHTML = rows.length ? rows.map((row,index) => isArtists
+        ? `<tr><td>${index + 1}</td><td>${esc(row.name)}</td><td><button class="row-danger" type="button" data-id="${row.id}">DELETE</button></td></tr>`
         : (() => { const copies=seriesProducts.filter(product=>product.catalog_series_id===row.id); const imported=importedBySeries.get(row.id)||[]; const hasImported=imported.length>0; const available=hasImported?imported.filter(record=>String(record.status).toLowerCase()==='unsold').length:copies.reduce((sum,item)=>sum+Number(item.stock_quantity||0),0); const sold=hasImported?imported.filter(record=>String(record.status).toLowerCase()==='sold').length:copies.reduce((sum,item)=>sum+Number(item.sold_quantity||0),0); const latestImported=imported[0]; const latestProduct=[...copies].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0]; return `<tr><td>${esc(row.code)}</td><td>${esc(row.name || row.code)}</td><td>${available}</td><td>${sold}</td><td>${esc(latestImported?.catalogue_id || latestProduct?.product_code || latestProduct?.admin_product_number || '—')}</td><td><button class="row-primary" type="button" data-series-open="${esc(row.code)}">OPEN</button></td></tr>`; })()).join('') : `<tr><td colspan="${columnCount}">No ${title.toLowerCase()} have been added yet.</td></tr>`;
         body.querySelectorAll('.row-danger').forEach(button => button.addEventListener('click', async () => {
           const row = rows.find(item => item.id === button.dataset.id);
