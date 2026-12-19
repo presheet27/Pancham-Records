@@ -492,8 +492,8 @@
       <div class="pancham-editor-stage" data-stage="product"><div class="form-grid">
       <label>Condition Type<select name="condition_type" required><option value="" ${selected('condition_type') ? '' : 'selected'}>Condition Type</option><option ${selected('condition_type') === 'New' ? 'selected' : ''}>New</option><option ${selected('condition_type') === 'Preowned' ? 'selected' : ''}>Preowned</option></select></label>
       <label>Product Type<select name="format" required><option value="" ${p.format ? '' : 'selected'}>Product Type</option><option ${p.format === 'Vinyl Record' ? 'selected' : ''}>Vinyl Record</option><option ${p.format === 'Cassette' ? 'selected' : ''}>Cassette</option><option ${p.format === 'Liquid' ? 'selected' : ''}>Liquid</option><option ${p.format === 'CD' ? 'selected' : ''}>CD</option><option ${p.format === 'Other' ? 'selected' : ''}>Other</option></select></label>
-      <label>Category<input name="category" value="${esc(p.categories?.name)}" placeholder="Category"></label>
-      <section class="pancham-editor-section condition-edit-grid span-all" ${p.condition_type === 'Preowned' ? '' : 'hidden'}><h3>Condition Details</h3><label>Condition of Cover<input name="condition_of_cover" value="${esc(p.condition_of_cover)}"></label><label>Condition of Record<input name="condition_of_record" value="${esc(p.condition_of_record)}"></label></section>
+      <label>Category<select name="category"><option value="">Category</option>${['Movie Sound Track','Compilation','Album'].map(name=>`<option value="${name}" ${p.categories?.name===name?'selected':''}>${name}</option>`).join('')}</select></label>
+      <section class="pancham-editor-section condition-edit-grid span-all" hidden><h3>Condition Details</h3><label>Condition of Cover<input name="condition_of_cover" value="${esc(p.condition_of_cover)}"></label><label>Condition of Record<input name="condition_of_record" value="${esc(p.condition_of_record)}"></label></section>
       <label class="span-all">Title<input name="title" value="${esc(duplicate ? `${p.title || ''} (Copy)` : p.title)}" required></label>
       <label class="span-all">Description<textarea name="description" class="description">${esc(p.description)}</textarea></label>
       <section class="pancham-editor-section span-all" id="pancham-type-details" ${p.format === 'Vinyl Record' ? '' : 'hidden'}><h3>Vinyl Record Type</h3><div class="form-grid"></div></section>
@@ -504,11 +504,11 @@
       <label>MRP (INR)<input name="compare_at_price" type="number" min="0" step="0.01" value="${esc(p.compare_at_price ?? 0)}"></label>
       <label>Selling Price (INR)<input name="price" type="number" min="0" step="0.01" value="${esc(p.price ?? '')}" required></label>
       <label>Quantity Available<input name="stock_quantity" type="number" min="0" value="${esc(p.stock_quantity ?? 0)}" required></label>
-      <label class="artist-picker-label">Select Artists<div class="artist-picker" data-artist-picker><div class="artist-chip-list" data-artist-chips></div><input type="text" data-artist-search="artists" list="admin-artist-options" placeholder="Type at least 3 letters"></div><input type="hidden" name="artists" value="${esc(arr('artists') || p.artist)}"></label>
-      <label class="artist-picker-label">Select lyricists<div class="artist-picker" data-artist-picker><div class="artist-chip-list" data-artist-chips></div><input type="text" data-artist-search="lyricists" list="admin-artist-options" placeholder="Type at least 3 letters"></div><input type="hidden" name="lyricists" value="${esc(arr('lyricists'))}"></label>
-      <label class="artist-picker-label">Select Music Directors<div class="artist-picker" data-artist-picker><div class="artist-chip-list" data-artist-chips></div><input type="text" data-artist-search="music_directors" list="admin-artist-options" placeholder="Type at least 3 letters"></div><input type="hidden" name="music_directors" value="${esc(arr('music_directors'))}"></label>
-      <label>Country<input name="country" value="${esc(p.country)}"></label><label>Language<input name="language" value="${esc(p.language)}"></label>
-      <div class="span-all"><span class="editor-field-heading">Product Tag</span><div class="tag-radio-options">${['Exclusive','Prebooking','Bestseller','Premium','Rare','Coming Soon','Latest Releases','On Discount','Combo'].map(tag=>`<label><input type="radio" name="product_tag" value="${tag}" ${p.product_tag===tag?'checked':''}><span>${tag}</span></label>`).join('')}</div></div>
+      <label class="artist-picker-label span-all">Select Artists<div class="artist-picker" data-artist-picker><div class="artist-chip-list" data-artist-chips></div><input type="text" data-artist-search="artists" list="admin-artist-options" placeholder="Select Artists"></div><input type="hidden" name="artists" value="${esc(arr('artists') || p.artist)}"></label>
+      <label class="artist-picker-label span-all">Select lyricists<div class="artist-picker" data-artist-picker><div class="artist-chip-list" data-artist-chips></div><input type="text" data-artist-search="lyricists" list="admin-artist-options" placeholder="Select lyricists"></div><input type="hidden" name="lyricists" value="${esc(arr('lyricists'))}"></label>
+      <label class="artist-picker-label span-all">Select Music Directors<div class="artist-picker" data-artist-picker><div class="artist-chip-list" data-artist-chips></div><input type="text" data-artist-search="music_directors" list="admin-artist-options" placeholder="Select Music Directors"></div><input type="hidden" name="music_directors" value="${esc(arr('music_directors'))}"></label>
+      <label class="span-all">Country<input name="country" value="${esc(p.country)}" placeholder="Country"></label>
+      <div class="product-tag-layout span-all"><label>Language<input name="language" value="${esc(p.language)}" placeholder="Language"></label><div><span class="editor-field-heading">Product Tag</span><div class="tag-radio-options">${['Exclusive','Prebooking','Bestseller','Premium','Rare','Coming Soon','Latest Releases','On Discount','Combo'].map(tag=>`<label><input type="radio" name="product_tag" value="${tag}" ${p.product_tag===tag?'checked':''}><span>${tag}</span></label>`).join('')}</div></div></div>
       <label class="span-all">Product Images<input id="pancham-image-files" type="file" accept="image/*" multiple><small>Choose up to 10 images. The first image is the cover; use the arrows to change upload order.</small></label>
       <div id="pancham-image-preview" class="pancham-image-preview span-all"></div>
       <label class="switch-line"><input name="free_courier_charge" type="checkbox" ${p.free_courier_charge ? 'checked' : ''}> Free Courier Charge</label>
@@ -594,7 +594,7 @@
       detailsPanel.innerHTML = choices[format] || '<p>Choose a product type to add its type details.</p>';
     };
     renderTypeFields(); productForm.elements.format.addEventListener('change', () => { renderTypeFields(); renderMediaEditor(); validateEditor(); });
-    productForm.elements.condition_type.addEventListener('change', () => {
+    const syncConditionDetails = () => {
       const conditionDetails = productForm.querySelector('.condition-edit-grid');
       const isPreowned = productForm.elements.condition_type.value === 'Preowned';
       conditionDetails.hidden = !isPreowned;
@@ -603,7 +603,9 @@
         productForm.elements.condition_of_record.value = '';
       }
       validateEditor();
-    });
+    };
+    syncConditionDetails();
+    productForm.elements.condition_type.addEventListener('change', syncConditionDetails);
     const mediaEditor = document.getElementById('pancham-media-editor');
     const renderEditorTables = () => {
       const records = [...mediaEditor.querySelectorAll('[data-media-record]')];
